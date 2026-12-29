@@ -1,16 +1,16 @@
 package com.oliver.erydonthemelios.block;
 
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.util.math.Direction;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.core.Direction;
 
 /** Chooses in-place growth without intercepting ordinary adjacent BlockItem placement. */
 final class LayerPlacement {
     private LayerPlacement() {
     }
 
-    static boolean canMerge(int layers, ItemPlacementContext context, int growthFaces) {
-        return canMerge(layers, context.shouldCancelInteraction(), context.canReplaceExisting(),
-                context.getSide(), growthFaces);
+    static boolean canMerge(int layers, BlockPlaceContext context, int growthFaces) {
+        return canMerge(layers, context.isSecondaryUseActive(), context.replacingClickedOnBlock(),
+                context.getClickedFace(), growthFaces);
     }
 
     static boolean canMerge(int layers, boolean crouching, boolean clickedBlock,
@@ -50,6 +50,6 @@ final class LayerPlacement {
     }
 
     private static int face(Direction direction) {
-        return 1 << direction.getId();
+        return 1 << direction.get3DDataValue();
     }
 }

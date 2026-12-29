@@ -2,9 +2,9 @@ package com.oliver.erydonthemelios.client.finish;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -62,21 +62,21 @@ class ThemeliosStoneFinishLabelsPackTest {
     @Test void absentOptionalApiAndDataReloadsKeepTheirOriginalPacksAndNoTexturesAreExposed() throws Exception {
         var languages = ThemeliosStoneFinishLabelsPack.readLanguages();
         var pack = ThemeliosStoneFinishLabelsPack.create(languages, Map.of("aganite_block", "mirror"));
-        List<ResourcePack> original = List.of(pack);
-        assertSame(original, ThemeliosStoneFinishLabelsPack.append(ResourceType.SERVER_DATA, original, pack));
-        assertSame(original, ThemeliosStoneFinishLabelsPack.append(ResourceType.CLIENT_RESOURCES, original, null));
-        assertSame(pack, ThemeliosStoneFinishLabelsPack.append(ResourceType.CLIENT_RESOURCES, List.of(), pack).get(0));
-        assertNull(pack.open(ResourceType.CLIENT_RESOURCES, Identifier.of("themelios", "textures/block/aganite_block.png")));
-        assertNull(pack.open(ResourceType.SERVER_DATA, Identifier.of("themelios", "lang/en_us.json")));
+        List<PackResources> original = List.of(pack);
+        assertSame(original, ThemeliosStoneFinishLabelsPack.append(PackType.SERVER_DATA, original, pack));
+        assertSame(original, ThemeliosStoneFinishLabelsPack.append(PackType.CLIENT_RESOURCES, original, null));
+        assertSame(pack, ThemeliosStoneFinishLabelsPack.append(PackType.CLIENT_RESOURCES, List.of(), pack).get(0));
+        assertNull(pack.getResource(PackType.CLIENT_RESOURCES, Identifier.fromNamespaceAndPath("themelios", "textures/block/aganite_block.png")));
+        assertNull(pack.getResource(PackType.SERVER_DATA, Identifier.fromNamespaceAndPath("themelios", "lang/en_us.json")));
         var textures = new HashSet<Identifier>();
-        pack.findResources(ResourceType.CLIENT_RESOURCES, "themelios", "textures", (id, input) -> textures.add(id));
+        pack.listResources(PackType.CLIENT_RESOURCES, "themelios", "textures", (id, input) -> textures.add(id));
         assertTrue(textures.isEmpty());
         var empty = ThemeliosStoneFinishLabelsPack.create(languages, Map.of());
-        assertSame(original, ThemeliosStoneFinishLabelsPack.append(ResourceType.CLIENT_RESOURCES, original, empty));
+        assertSame(original, ThemeliosStoneFinishLabelsPack.append(PackType.CLIENT_RESOURCES, original, empty));
     }
 
-    private static JsonObject labels(ResourcePack pack, String language) throws Exception {
-        try (var stream = pack.open(ResourceType.CLIENT_RESOURCES, Identifier.of("themelios", "lang/" + language + ".json")).get()) {
+    private static JsonObject labels(PackResources pack, String language) throws Exception {
+        try (var stream = pack.getResource(PackType.CLIENT_RESOURCES, Identifier.fromNamespaceAndPath("themelios", "lang/" + language + ".json")).get()) {
             return JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
         }
     }

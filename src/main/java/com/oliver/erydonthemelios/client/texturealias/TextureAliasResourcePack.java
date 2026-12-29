@@ -1,11 +1,11 @@
 package com.oliver.erydonthemelios.client.texturealias;
 
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackInfo;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.resource.metadata.ResourceMetadataReader;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.metadata.MetadataSectionType;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,6 +14,8 @@ import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -22,22 +24,24 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public class TextureAliasResourcePack implements ResourcePack {
+public class TextureAliasResourcePack implements PackResources {
     private static final Logger LOGGER = LoggerFactory.getLogger("Themelios/TextureAliases");
     private static final String DISABLE_PROPERTY = "erydon.texture_aliases.disable";
     private static final AtomicBoolean DISABLE_WARNING_LOGGED = new AtomicBoolean();
     public static final List<String> FAMILY_NAMESPACES =
             List.of("daedalon", "erydon", "minecraft", "themelios");
 
-    private final ResourcePack delegate;
+    private final PackResources delegate;
     private final String namespace;
     private final Map<String, String> aliases;
+    private final List<String> sortedPaths;
 
-    protected TextureAliasResourcePack(ResourcePack delegate, String namespace, TextureAliasManifest manifest)
+    protected TextureAliasResourcePack(PackResources delegate, String namespace, TextureAliasManifest manifest)
             throws IOException {
         this.delegate = delegate;
         this.namespace = namespace;
         this.aliases = manifest.aliases();
+        this.sortedPaths = aliases.keySet().stream().sorted().toList();
 
         Map<String, String> expectedHashesByTarget = new LinkedHashMap<>();
         for (Map.Entry<String, String> alias : aliases.entrySet()) {
@@ -45,14 +49,14 @@ public class TextureAliasResourcePack implements ResourcePack {
             String previousSha = expectedHashesByTarget.putIfAbsent(alias.getValue(), expectedSha);
             if (previousSha != null && !previousSha.equals(expectedSha)) {
                 throw new IOException("Conflicting hashes for texture alias target in pack '"
-                        + delegate.getId() + "': " + alias.getValue());
+                        + delegate.packId() + "': " + alias.getValue());
             }
         }
         for (Map.Entry<String, String> target : expectedHashesByTarget.entrySet()) {
-            Identifier targetId = Identifier.of(namespace, target.getKey());
-            InputSupplier<InputStream> supplier = delegate.open(ResourceType.CLIENT_RESOURCES, targetId);
+            Identifier targetId = Identifier.fromNamespaceAndPath(namespace, target.getKey());
+            IoSupplier<InputStream> supplier = delegate.getResource(PackType.CLIENT_RESOURCES, targetId);
             if (supplier == null) {
-                throw new IOException("Dangling texture alias target in pack '" + delegate.getId()
+                throw new IOException("Dangling texture alias target in pack '" + delegate.packId()
                         + "': " + target.getKey());
             }
             byte[] bytes;
@@ -62,13 +66,13 @@ public class TextureAliasResourcePack implements ResourcePack {
             String actualSha = sha256(bytes);
             if (!actualSha.equals(target.getValue())) {
                 throw new IOException("Texture alias blob hash differs from manifest in pack '"
-                        + delegate.getId() + "': " + target.getKey()
+                        + delegate.packId() + "': " + target.getKey()
                         + " (" + actualSha + " != " + target.getValue() + ")");
             }
         }
     }
 
-    public static ResourcePack wrap(ResourcePack pack, String namespace) {
+    public static PackResources wrap(PackResources pack, String namespace) {
         if (Boolean.getBoolean(DISABLE_PROPERTY)) {
             if (DISABLE_WARNING_LOGGED.compareAndSet(false, true)) {
                 LOGGER.warn("Texture aliases are disabled by -D{}=true", DISABLE_PROPERTY);
@@ -79,7 +83,7 @@ public class TextureAliasResourcePack implements ResourcePack {
         if (findHandler(pack, namespace) != null) {
             return pack;
         }
-        if (!pack.getNamespaces(ResourceType.CLIENT_RESOURCES).contains(namespace)) {
+        if (!pack.getNamespaces(PackType.CLIENT_RESOURCES).contains(namespace)) {
             return pack;
         }
 
@@ -90,23 +94,23 @@ public class TextureAliasResourcePack implements ResourcePack {
             }
             TextureAliasResourcePack aliasPack = new TextureAliasResourcePack(pack, namespace, manifest);
             LOGGER.info("Loaded {} exact texture aliases for namespace {} from pack '{}'",
-                    manifest.aliases().size(), namespace, pack.getId());
+                    manifest.aliases().size(), namespace, pack.packId());
             return aliasPack;
         } catch (IOException | RuntimeException exception) {
             throw closeAndWrapFailure(pack, namespace, exception);
         }
     }
 
-    public static ResourcePack wrapFamilyNamespaces(ResourcePack pack) {
-        ResourcePack wrapped = pack;
+    public static PackResources wrapFamilyNamespaces(PackResources pack) {
+        PackResources wrapped = pack;
         for (String namespace : FAMILY_NAMESPACES) {
             wrapped = wrap(wrapped, namespace);
         }
         return wrapped;
     }
 
-    public static List<ResourcePack> wrapAll(List<ResourcePack> packs, String namespace) {
-        List<ResourcePack> wrapped = new ArrayList<>(packs.size());
+    public static List<PackResources> wrapAll(List<PackResources> packs, String namespace) {
+        List<PackResources> wrapped = new ArrayList<>(packs.size());
         int currentIndex = -1;
         try {
             for (int index = 0; index < packs.size(); index++) {
@@ -129,8 +133,8 @@ public class TextureAliasResourcePack implements ResourcePack {
         }
     }
 
-    static TextureAliasResourcePack findHandler(ResourcePack pack, String namespace) {
-        ResourcePack current = pack;
+    static TextureAliasResourcePack findHandler(PackResources pack, String namespace) {
+        PackResources current = pack;
         while (current instanceof TextureAliasResourcePack aliasPack) {
             if (aliasPack.handlesNamespace(namespace)) {
                 return aliasPack;
@@ -144,19 +148,19 @@ public class TextureAliasResourcePack implements ResourcePack {
         return namespace.equals(candidateNamespace);
     }
 
-    InputSupplier<InputStream> openCanonical(String aliasPath) {
+    IoSupplier<InputStream> openCanonical(String aliasPath) {
         String targetPath = aliases.get(aliasPath);
         if (targetPath == null) {
             return null;
         }
-        return delegate.open(
-                ResourceType.CLIENT_RESOURCES,
-                Identifier.of(namespace, targetPath)
+        return delegate.getResource(
+                PackType.CLIENT_RESOURCES,
+                Identifier.fromNamespaceAndPath(namespace, targetPath)
         );
     }
 
     boolean hasPhysical(Identifier id) {
-        return delegate.open(ResourceType.CLIENT_RESOURCES, id) != null;
+        return delegate.getResource(PackType.CLIENT_RESOURCES, id) != null;
     }
 
     String expectedFileSha256(String aliasPath) {
@@ -169,14 +173,14 @@ public class TextureAliasResourcePack implements ResourcePack {
     }
 
     @Override
-    public InputSupplier<InputStream> openRoot(String... segments) {
-        return delegate.openRoot(segments);
+    public IoSupplier<InputStream> getRootResource(String... segments) {
+        return delegate.getRootResource(segments);
     }
 
     @Override
-    public InputSupplier<InputStream> open(ResourceType type, Identifier id) {
-        InputSupplier<InputStream> physical = delegate.open(type, id);
-        if (physical != null || type != ResourceType.CLIENT_RESOURCES || !namespace.equals(id.getNamespace())) {
+    public IoSupplier<InputStream> getResource(PackType type, Identifier id) {
+        IoSupplier<InputStream> physical = delegate.getResource(type, id);
+        if (physical != null || type != PackType.CLIENT_RESOURCES || !namespace.equals(id.getNamespace())) {
             return physical;
         }
 
@@ -184,55 +188,68 @@ public class TextureAliasResourcePack implements ResourcePack {
         if (targetPath == null) {
             return null;
         }
-        return delegate.open(type, Identifier.of(namespace, targetPath));
+        return delegate.getResource(type, Identifier.fromNamespaceAndPath(namespace, targetPath));
     }
 
     @Override
-    public void findResources(ResourceType type, String requestedNamespace, String prefix, ResultConsumer consumer) {
-        if (type != ResourceType.CLIENT_RESOURCES || !namespace.equals(requestedNamespace)) {
-            delegate.findResources(type, requestedNamespace, prefix, consumer);
+    public void listResources(PackType type, String requestedNamespace, String prefix, ResourceOutput consumer) {
+        if (type != PackType.CLIENT_RESOURCES || !namespace.equals(requestedNamespace)) {
+            delegate.listResources(type, requestedNamespace, prefix, consumer);
+            return;
+        }
+
+        // Seek directly to the requested subtree. Most game resource scans never
+        // touch an alias, so leave them free of per-entry work and allocations.
+        int match = Collections.binarySearch(sortedPaths, prefix);
+        int first = match >= 0 ? match : -match - 1;
+        if (first == sortedPaths.size() || !sortedPaths.get(first).startsWith(prefix)) {
+            delegate.listResources(type, requestedNamespace, prefix, consumer);
             return;
         }
 
         Set<Identifier> physicalIds = new HashSet<>();
-        delegate.findResources(type, requestedNamespace, prefix, (id, supplier) -> {
-            physicalIds.add(id);
+        delegate.listResources(type, requestedNamespace, prefix, (id, supplier) -> {
+            if (aliases.containsKey(id.getPath())) physicalIds.add(id);
             consumer.accept(id, supplier);
         });
 
-        for (Map.Entry<String, String> alias : aliases.entrySet()) {
-            Identifier aliasId = Identifier.of(namespace, alias.getKey());
-            if (!matchesPrefix(aliasId.getPath(), prefix)
-                    || physicalIds.contains(aliasId)
-                    || delegate.open(type, aliasId) != null) {
-                continue;
-            }
+        // Each canonical blob may have hundreds of aliases. A supplier opens
+        // a fresh stream per use, so a listing only needs one lookup per blob.
+        Map<String, IoSupplier<InputStream>> suppliers = new HashMap<>();
+        for (int i = first; i < sortedPaths.size(); i++) {
+            String path = sortedPaths.get(i);
+            if (!path.startsWith(prefix)) break;
+            if (!matchesPrefix(path, prefix)) continue;
+            Identifier aliasId = Identifier.fromNamespaceAndPath(namespace, path);
+            if (physicalIds.contains(aliasId) || delegate.getResource(type, aliasId) != null) continue;
 
-            InputSupplier<InputStream> target = delegate.open(
-                    ResourceType.CLIENT_RESOURCES,
-                    Identifier.of(namespace, alias.getValue())
-            );
+            String targetPath = aliases.get(path);
+            var target = suppliers.get(targetPath);
             if (target == null) {
-                throw new IllegalStateException("Texture alias target disappeared from pack '" + delegate.getId()
-                        + "': " + alias.getKey() + " -> " + alias.getValue());
+                target = delegate.getResource(type, Identifier.fromNamespaceAndPath(namespace, targetPath));
+                if (target == null) {
+                    throw new IllegalStateException("Texture alias target disappeared from pack '" + delegate.packId()
+                            + "': " + path + " -> " + targetPath);
+                }
+                suppliers.put(targetPath, target);
             }
             consumer.accept(aliasId, target);
         }
     }
 
     @Override
-    public Set<String> getNamespaces(ResourceType type) {
+    public Set<String> getNamespaces(PackType type) {
         return delegate.getNamespaces(type);
     }
 
     @Override
-    public <T> T parseMetadata(ResourceMetadataReader<T> metaReader) throws IOException {
-        return delegate.parseMetadata(metaReader);
+    public <T> T getMetadataSection(MetadataSectionType<T> metaReader) throws IOException {
+        return delegate.getMetadataSection(metaReader);
     }
 
     @Override
-    public ResourcePackInfo getInfo() {
-        return delegate.getInfo();
+    public PackLocationInfo location() {
+        return delegate.location();
     }
 
     @Override
@@ -241,11 +258,11 @@ public class TextureAliasResourcePack implements ResourcePack {
     }
 
     private static boolean matchesPrefix(String path, String prefix) {
-        return prefix.isEmpty() || path.equals(prefix) || path.startsWith(prefix + "/");
+        return prefix.isEmpty() || path.equals(prefix) || prefix.endsWith("/") || path.charAt(prefix.length()) == '/';
     }
 
     private static IllegalStateException closeAndWrapFailure(
-            ResourcePack pack,
+            PackResources pack,
             String namespace,
             Exception cause
     ) {
@@ -259,13 +276,13 @@ public class TextureAliasResourcePack implements ResourcePack {
     }
 
     private static IllegalStateException wrapFailure(
-            ResourcePack pack,
+            PackResources pack,
             String namespace,
             Exception cause
     ) {
         return new IllegalStateException(
                 "Invalid texture alias manifest for namespace " + namespace
-                        + " in pack '" + pack.getId() + "'",
+                        + " in pack '" + pack.packId() + "'",
                 cause
         );
     }

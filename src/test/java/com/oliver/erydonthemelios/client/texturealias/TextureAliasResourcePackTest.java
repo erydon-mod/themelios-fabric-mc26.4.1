@@ -1,9 +1,9 @@
 package com.oliver.erydonthemelios.client.texturealias;
 
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -35,12 +35,12 @@ class TextureAliasResourcePackTest {
     void missingPhysicalTextureResolvesThroughCanonicalBlob() throws Exception {
         TextureAliasTestSupport.AliasFixture fixture =
                 singleAliasPack("alias-pack", "canonical");
-        ResourcePack wrapped =
+        PackResources wrapped =
                 TextureAliasResourcePack.wrap(fixture.pack(), NAMESPACE);
 
         assertArrayEquals(
                 bytes("canonical"),
-                read(wrapped.open(ResourceType.CLIENT_RESOURCES, ALIAS))
+                read(wrapped.getResource(PackType.CLIENT_RESOURCES, ALIAS))
         );
     }
 
@@ -49,12 +49,12 @@ class TextureAliasResourcePackTest {
         TextureAliasTestSupport.AliasFixture fixture =
                 singleAliasPack("override-pack", "canonical");
         fixture.pack().put(ALIAS, "physical");
-        ResourcePack wrapped =
+        PackResources wrapped =
                 TextureAliasResourcePack.wrap(fixture.pack(), NAMESPACE);
 
         assertArrayEquals(
                 bytes("physical"),
-                read(wrapped.open(ResourceType.CLIENT_RESOURCES, ALIAS))
+                read(wrapped.getResource(PackType.CLIENT_RESOURCES, ALIAS))
         );
     }
 
@@ -62,19 +62,36 @@ class TextureAliasResourcePackTest {
     void aliasedTextureIsDiscoverableAtItsLogicalPath() throws Exception {
         TextureAliasTestSupport.AliasFixture fixture =
                 singleAliasPack("discoverable-pack", "canonical");
-        ResourcePack wrapped =
+        PackResources wrapped =
                 TextureAliasResourcePack.wrap(fixture.pack(), NAMESPACE);
-        Map<Identifier, InputSupplier<InputStream>> found =
+        Map<Identifier, IoSupplier<InputStream>> found =
                 new LinkedHashMap<>();
 
-        wrapped.findResources(
-                ResourceType.CLIENT_RESOURCES,
+        wrapped.listResources(
+                PackType.CLIENT_RESOURCES,
                 NAMESPACE,
                 "textures/block",
                 found::put
         );
 
         assertArrayEquals(bytes("canonical"), read(found.get(ALIAS)));
+    }
+
+    @Test
+    void ctmListingKeepsSubtreesDistinctAndReusesCanonicalBytes() throws Exception {
+        var pack = new TextureAliasTestSupport.FakePack("ctm");
+        var first = Identifier.fromNamespaceAndPath(NAMESPACE, "optifine/ctm/stone/1.png");
+        var second = Identifier.fromNamespaceAndPath(NAMESPACE, "optifine/ctm/stone/2.png");
+        var sibling = Identifier.fromNamespaceAndPath(NAMESPACE, "optifine/ctm/stone_extra/3.png");
+        var blob = TextureAliasTestSupport.blobId(NAMESPACE, bytes("ctm"));
+        pack.putBytes(blob, bytes("ctm"));
+        TextureAliasTestSupport.addManifest(pack, NAMESPACE, Map.of(first, blob, second, blob, sibling, blob));
+        var wrapped = TextureAliasResourcePack.wrap(pack, NAMESPACE);
+        Map<Identifier, IoSupplier<InputStream>> found = new LinkedHashMap<>();
+        wrapped.listResources(PackType.CLIENT_RESOURCES, NAMESPACE, "optifine/ctm/stone", found::put);
+        assertEquals(java.util.Set.of(first, second), found.keySet());
+        assertArrayEquals(bytes("ctm"), read(found.get(first)));
+        assertArrayEquals(bytes("ctm"), read(found.get(second)));
     }
 
     @Test
@@ -131,7 +148,7 @@ class TextureAliasResourcePackTest {
     }
 
     private static byte[] read(
-            InputSupplier<InputStream> supplier
+            IoSupplier<InputStream> supplier
     ) throws IOException {
         try (InputStream input = supplier.get()) {
             return input.readAllBytes();

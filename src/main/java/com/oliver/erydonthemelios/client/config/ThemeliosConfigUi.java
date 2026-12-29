@@ -1,13 +1,12 @@
 package com.oliver.erydonthemelios.client.config;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 /**
@@ -21,30 +20,30 @@ final class ThemeliosConfigUi {
     static final int SUCCESS_COLOR = 0xFF245B32;
     private static final int BRONZE = 0xFFC9AB70;
     private static final int BUTTON_TEXT = 0xFFF8F3E8;
-    private static final int DISABLED_TEXT = 0xFFB8B0A2;
+    private static final int DISABLED_ITEM_TOOLTIP = 0xFFB8B0A2;
     private static final Identifier PANEL = texture("glacium_config_background.png");
     private static final Identifier BACKDROP = texture("nerium_control_background.png");
     private static final Identifier CONTROL = texture("portorium_control_background.png");
     private static final Identifier FRAME = texture("portorium_control_frame.png");
     private static final Identifier SCROLLBAR_HANDLE = texture("slider_handle_slim.png");
-    private static final Identifier CINZEL = Identifier.of("themelios", "cinzel");
+    private static final Identifier CINZEL = Identifier.fromNamespaceAndPath("themelios", "cinzel");
 
     private ThemeliosConfigUi() { }
 
     private static Identifier texture(String filename) {
-        return Identifier.of("themelios", "textures/gui/" + filename);
+        return Identifier.fromNamespaceAndPath("themelios", "textures/gui/" + filename);
     }
 
-    static int lineHeight(TextRenderer renderer) { return renderer.fontHeight + 3; }
+    static int lineHeight(Font renderer) { return renderer.lineHeight + 3; }
 
-    static void drawPage(DrawContext context, int screenWidth, int screenHeight,
-                         ThemeliosConfigLayout.Frame panel, Text title, boolean logoAvailable) {
+    static void drawPage(GuiGraphicsExtractor context, int screenWidth, int screenHeight,
+                         ThemeliosConfigLayout.Frame panel, Component title, boolean logoAvailable) {
         int sampleWidth = screenWidth >= screenHeight ? 1024
                 : Math.max(1, Math.round(1024F * screenWidth / Math.max(1, screenHeight)));
         int sampleHeight = screenHeight >= screenWidth ? 1024
                 : Math.max(1, Math.round(1024F * screenHeight / Math.max(1, screenWidth)));
-        context.drawTexture(BACKDROP, 0, 0, screenWidth, screenHeight, (1024 - sampleWidth) / 2F,
-                (1024 - sampleHeight) / 2F, sampleWidth, sampleHeight, 1024, 1024);
+        context.blit(GuiPipeline.TEXTURED, BACKDROP, 0, 0, (1024 - sampleWidth) / 2F, (1024 - sampleHeight) / 2F,
+                    screenWidth, screenHeight, sampleWidth, sampleHeight, 1024, 1024);
         context.fill(0, 0, screenWidth, screenHeight, 0xE6000000);
         drawPanel(context, panel);
         int centerX = panel.left() + panel.width() / 2;
@@ -52,13 +51,13 @@ final class ThemeliosConfigUi {
         if (PortoriumLogo.fits(panel, logoAvailable)) {
             PortoriumLogo.draw(context, centerX, panel.top());
         } else {
-            drawDisplay(context, Text.literal("ERYDON Themelios"), centerX,
+            drawDisplay(context, Component.literal("ERYDON Themelios"), centerX,
                     panel.top() + 17, availableWidth, 0.9F, MUTED_TEXT_COLOR);
         }
         drawDisplay(context, title, centerX, panel.top() + 43, availableWidth, 1.2F, TEXT_COLOR);
     }
 
-    private static void drawPanel(DrawContext context, ThemeliosConfigLayout.Frame panel) {
+    private static void drawPanel(GuiGraphicsExtractor context, ThemeliosConfigLayout.Frame panel) {
         int leftWidth = Math.min(100, panel.width() / 2);
         int rightWidth = leftWidth;
         int centerWidth = Math.max(0, panel.width() - leftWidth - rightWidth);
@@ -73,67 +72,61 @@ final class ThemeliosConfigUi {
                 footerHeight, 360, 16);
     }
 
-    private static void panelRow(DrawContext context, int x, int y, int leftWidth, int middleWidth,
+    private static void panelRow(GuiGraphicsExtractor context, int x, int y, int leftWidth, int middleWidth,
                                  int rightWidth, int height, int sourceY, int sourceHeight) {
         if (height <= 0) return;
-        context.drawTexture(PANEL, x, y, leftWidth, height, 0F, sourceY, 200, sourceHeight, 720, 376);
+        context.blit(GuiPipeline.TEXTURED, PANEL, x, y, 0F, sourceY,
+                    leftWidth, height, 200, sourceHeight, 720, 376);
         if (middleWidth > 0)
-            context.drawTexture(PANEL, x + leftWidth, y, middleWidth, height,
-                    200F, sourceY, 320, sourceHeight, 720, 376);
-        context.drawTexture(PANEL, x + leftWidth + middleWidth, y, rightWidth, height,
-                520F, sourceY, 200, sourceHeight, 720, 376);
+            context.blit(GuiPipeline.TEXTURED, PANEL, x + leftWidth, y, 200F, sourceY,
+                    middleWidth, height, 320, sourceHeight, 720, 376);
+        context.blit(GuiPipeline.TEXTURED, PANEL, x + leftWidth + middleWidth, y, 520F, sourceY,
+                    rightWidth, height, 200, sourceHeight, 720, 376);
     }
 
-    private static Text display(Text text) {
-        return text.copy().styled(style -> style.withFont(CINZEL));
+    private static Component display(Component text) {
+        return text.copy().withStyle(style -> style.withFont(new net.minecraft.network.chat.FontDescription.Resource(CINZEL)));
     }
 
-    private static void drawDisplay(DrawContext context, Text text, int centerX, int y,
+    private static void drawDisplay(GuiGraphicsExtractor context, Component text, int centerX, int y,
                                     int availableWidth, float preferredScale, int color) {
-        TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
-        Text styled = display(text);
-        float scale = Math.min(preferredScale, availableWidth / (float) Math.max(1, renderer.getWidth(styled)));
-        context.getMatrices().push();
-        context.getMatrices().translate(centerX, y, 0F);
-        context.getMatrices().scale(scale, scale, 1F);
-        context.drawText(renderer, styled, -renderer.getWidth(styled) / 2, 0, color, false);
-        context.getMatrices().pop();
+        Font renderer = Minecraft.getInstance().font;
+        Component styled = display(text);
+        float scale = Math.min(preferredScale, availableWidth / (float) Math.max(1, renderer.width(styled)));
+        context.pose().pushMatrix();
+        context.pose().translate(centerX, y);
+        context.pose().scale(scale, scale);
+        context.text(renderer, styled, -renderer.width(styled) / 2, 0, color, false);
+        context.pose().popMatrix();
     }
 
-    static void drawScrollBar(DrawContext context, ThemeliosConfigLayout.ScrollBar bar, int mouseX, int mouseY) {
+    static void drawScrollBar(GuiGraphicsExtractor context, ThemeliosConfigLayout.ScrollBar bar, int mouseX, int mouseY) {
         if (bar.maxScroll() <= 0) return;
         int trackX = bar.left() + bar.width() / 2;
         boolean highlighted = bar.contains(mouseX, mouseY);
         context.fill(trackX - 1, bar.top(), trackX + 1, bar.bottom(), 0x66000000);
         if (highlighted) context.fill(trackX, bar.top(), trackX + 1, bar.bottom(), BRONZE);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        try {
-            context.drawTexture(SCROLLBAR_HANDLE, bar.left(), bar.handleTop(), bar.width(), bar.handleHeight(),
-                    0F, 0F, 18, 40, 18, 40);
-        } finally {
-            // Match DrawContext's colored textured-quad cleanup instead of leaking blend state to later controls.
-            RenderSystem.disableBlend();
-        }
+        context.blit(GuiPipeline.TEXTURED, SCROLLBAR_HANDLE, bar.left(), bar.handleTop(), 0F, 0F,
+                    bar.width(), bar.handleHeight(), 18, 40, 18, 40);
         if (highlighted) {
             // Match the family handle's half-pixel inset focus light without changing its texture.
-            context.getMatrices().push();
-            context.getMatrices().scale(0.5F, 0.5F, 1F);
+            context.pose().pushMatrix();
+            context.pose().scale(0.5F, 0.5F);
             int left = (bar.left() + 1) * 2, right = (bar.right() - 1) * 2;
             int top = (bar.handleTop() + 2) * 2, bottom = (bar.handleBottom() - 2) * 2;
             context.fill(left, top, right, top + 1, 0xFFFFE8A8);
             context.fill(left, bottom - 1, right, bottom, 0xFFFFE8A8);
             context.fill(left, top, left + 1, bottom, 0xFFFFE8A8);
             context.fill(right - 1, top, right, bottom, 0xFFFFE8A8);
-            context.getMatrices().pop();
+            context.pose().popMatrix();
         }
     }
 
-    private static void drawControl(DrawContext context, int left, int top, int width, int height,
+    private static void drawControl(GuiGraphicsExtractor context, int left, int top, int width, int height,
                                     ThemeliosConfigLayout.ControlSample sample,
                                     Button.Style style, boolean highlighted, boolean pressed) {
-        context.drawTexture(CONTROL, left, top, width, height, (float) sample.sourceX(), (float) sample.sourceY(),
-                sample.sourceWidth(), sample.sourceHeight(), 1024, 1024);
+        context.blit(GuiPipeline.TEXTURED, CONTROL, left, top, (float) sample.sourceX(), (float) sample.sourceY(),
+                    width, height, sample.sourceWidth(), sample.sourceHeight(), 1024, 1024);
         int overlay = style == Button.Style.PRIMARY ? highlighted ? 0x46000000 : 0x60000000
                 : style == Button.Style.QUIET ? highlighted ? 0x70000000 : 0x8A000000
                 : highlighted ? 0x56000000 : 0x74000000;
@@ -145,7 +138,7 @@ final class ThemeliosConfigUi {
         drawControlFrame(context, left, top, width, height);
     }
 
-    private static void drawControlFrame(DrawContext context, int left, int top, int width, int height) {
+    private static void drawControlFrame(GuiGraphicsExtractor context, int left, int top, int width, int height) {
         int borderX = Math.min(4, width / 2), borderY = Math.min(4, height / 2);
         for (int row = 0; row < 3; row++) {
             int y = row == 0 ? top : row == 1 ? top + borderY : top + height - borderY;
@@ -159,70 +152,77 @@ final class ThemeliosConfigUi {
                 int u = column == 0 ? 0 : column == 1 ? 16 : 112;
                 int sourceW = column == 1 ? 96 : 16;
                 if (w > 0 && h > 0)
-                    context.drawTexture(FRAME, x, y, w, h, (float) u, (float) v, sourceW, sourceH, 128, 80);
+                    context.blit(GuiPipeline.TEXTURED, FRAME, x, y, (float) u, (float) v,
+                    w, h, sourceW, sourceH, 128, 80);
             }
         }
     }
 
-    static final class Button extends ButtonWidget {
+    static final class Button extends net.minecraft.client.gui.components.Button {
         enum Style { NEUTRAL, PRIMARY, QUIET }
         private final Style style;
         private final ThemeliosConfigLayout.ControlSample controlSample;
         private long pressedUntil;
         private String fittedSource;
         private int fittedWidth = -1;
-        private Text fitted;
+        private Component fitted;
         private boolean overflow;
+        private boolean hasTooltip;
 
-        Button(int x, int y, int width, Text message, PressAction action, Style style) {
-            super(x, y, width, ThemeliosConfigLayout.BUTTON_HEIGHT, message, action, DEFAULT_NARRATION_SUPPLIER);
+        @Override public void setTooltip(Tooltip tooltip) {
+            hasTooltip = tooltip != null;
+            super.setTooltip(tooltip);
+        }
+
+        Button(int x, int y, int width, Component message, OnPress action, Style style) {
+            super(x, y, width, ThemeliosConfigLayout.BUTTON_HEIGHT, message, action, DEFAULT_NARRATION);
             this.style = style;
             this.controlSample = ThemeliosConfigLayout.controlSample(x, y, width, ThemeliosConfigLayout.BUTTON_HEIGHT);
         }
 
         ThemeliosConfigLayout.ControlSample controlSample() { return controlSample; }
 
-        @Override public void onPress() {
-            pressedUntil = Util.getMeasuringTimeMs() + 120L;
-            super.onPress();
+        @Override public void onPress(net.minecraft.client.input.InputWithModifiers input) {
+            pressedUntil = Util.getMillis() + 120L;
+            super.onPress(input);
         }
 
-        private Text fittedLabel(TextRenderer renderer) {
+        private Component fittedLabel(Font renderer) {
             String source = getMessage().getString();
             int available = Math.max(1, width - 10);
             if (!source.equals(fittedSource) || fittedWidth != available) {
                 fittedSource = source;
                 fittedWidth = available;
                 fitted = display(getMessage());
-                overflow = renderer.getWidth(fitted) > available;
+                overflow = renderer.width(fitted) > available;
                 if (overflow) {
                     int end = source.length();
                     do {
                         end = source.offsetByCodePoints(end, -1);
-                        fitted = display(Text.literal(source.substring(0, end) + "..."));
-                    } while (end > 0 && renderer.getWidth(fitted) > available);
+                        fitted = display(Component.literal(source.substring(0, end) + "..."));
+                    } while (end > 0 && renderer.width(fitted) > available);
                 }
-                if (overflow && getTooltip() == null) setTooltip(Tooltip.of(getMessage()));
+                if (overflow && !hasTooltip) setTooltip(Tooltip.create(getMessage()));
             }
             return fitted;
         }
 
-        @Override protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-            TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
-            boolean highlighted = isMouseOver(mouseX, mouseY) || isFocused();
-            boolean pressed = active && Util.getMeasuringTimeMs() < pressedUntil;
+        @Override protected void extractContents(GuiGraphicsExtractor context) {
+            Font renderer = Minecraft.getInstance().font;
+            boolean highlighted = isHighlighted();
+            boolean pressed = active && Util.getMillis() < pressedUntil;
             drawControl(context, getX(), getY(), width, height, controlSample, style, highlighted, pressed);
             if (!active) context.fill(getX(), getY(), getX() + width, getY() + height, 0x88000000);
-            Text label = fittedLabel(renderer);
-            int x = getX() + (width - renderer.getWidth(label)) / 2;
+            Component label = fittedLabel(renderer);
+            int x = getX() + (width - renderer.width(label)) / 2;
             int y = getY() + 9 + (pressed ? 1 : 0);
-            context.getMatrices().push();
-            context.getMatrices().translate(-0.5F, 0.5F, 0F);
-            context.drawText(renderer, label, x, y, 0xA0000000, false);
-            context.getMatrices().pop();
-            context.drawText(renderer, label, x, y, active ? BUTTON_TEXT : DISABLED_TEXT, false);
+            context.pose().pushMatrix();
+            context.pose().translate(-0.5F, 0.5F);
+            context.text(renderer, label, x, y, 0xA0000000, false);
+            context.pose().popMatrix();
+            context.text(renderer, label, x, y, active ? BUTTON_TEXT : DISABLED_ITEM_TOOLTIP, false);
             if (isFocused()) {
-                context.drawBorder(getX(), getY(), width, height, 0xFFFFE8A8);
+                context.outline(getX(), getY(), width, height, 0xFFFFE8A8);
             }
         }
     }

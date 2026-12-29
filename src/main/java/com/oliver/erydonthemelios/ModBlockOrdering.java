@@ -1,6 +1,6 @@
 package com.oliver.erydonthemelios;
 
-import net.minecraft.block.Block;
+import net.minecraft.world.level.block.Block;
 
 import java.util.Comparator;
 import java.util.List;
@@ -46,9 +46,10 @@ final class ModBlockOrdering {
     }
 
     static List<Block> orderedBlocks(Map<String, Block> blocks) {
-        return blocks.entrySet().stream()
-                .sorted(Comparator.comparing(entry -> sortKey(entry.getKey())))
-                .map(Map.Entry::getValue)
+        return blocks.keySet().stream()
+                .map(ModBlockOrdering::sortKey)
+                .sorted()
+                .map(key -> blocks.get(key.path()))
                 .toList();
     }
 
@@ -166,9 +167,7 @@ final class ModBlockOrdering {
                     Integer.MAX_VALUE, Integer.MAX_VALUE, "", path);
         }
 
-        @Override
-        public int compareTo(SortKey other) {
-            return Comparator.comparingInt(SortKey::materialOrder)
+        private static final Comparator<SortKey> ORDER = Comparator.comparingInt(SortKey::materialOrder)
                     .thenComparing(SortKey::material)
                     .thenComparingInt(SortKey::textureOrder)
                     .thenComparing(SortKey::textureName)
@@ -176,8 +175,11 @@ final class ModBlockOrdering {
                     .thenComparingInt(SortKey::ageOrder)
                     .thenComparingInt(SortKey::shapeOrder)
                     .thenComparing(SortKey::shapeName)
-                    .thenComparing(SortKey::path)
-                    .compare(this, other);
+                    .thenComparing(SortKey::path);
+
+        @Override
+        public int compareTo(SortKey other) {
+            return ORDER.compare(this, other);
         }
     }
 }

@@ -222,10 +222,10 @@ tasks.register('verifyTextureDedupeBuilds') {
         def temporaryBaseline = new File(temporaryRoot, "baseline-${jarName}")
 
         try {
-            project.exec {
-                commandLine 'cmd', '/c', file('gradlew.bat').absolutePath,
+            textureExec.exec {
+                commandLine System.getProperty('os.name').startsWith('Windows') ? file('gradlew.bat') : file('gradlew'),
                         '-PtextureDedupe=false',
-                        'clean', 'remapJar',
+                        'clean', 'jar',
                         '--no-daemon', '--console=plain'
             }.assertNormalExitValue()
             if (!builtJar.isFile()) {
@@ -239,8 +239,8 @@ tasks.register('verifyTextureDedupeBuilds') {
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING
             )
 
-            project.exec {
-                commandLine 'cmd', '/c', file('gradlew.bat').absolutePath,
+            textureExec.exec {
+                commandLine System.getProperty('os.name').startsWith('Windows') ? file('gradlew.bat') : file('gradlew'),
                         '-PtextureDedupe=true',
                         'clean', 'build',
                         '--no-daemon', '--console=plain'
@@ -272,7 +272,7 @@ tasks.register('verifyTextureDedupeBuilds') {
 
             def comparisonReport =
                     new File(comparisonRoot, 'jar-alias-aware.json')
-            project.exec {
+            textureExec.exec {
                 commandLine textureAuditPython,
                         textureAuditTool,
                         'compare',
@@ -281,7 +281,7 @@ tasks.register('verifyTextureDedupeBuilds') {
                         '--output', comparisonReport
             }.assertNormalExitValue()
             def metricsReport = new File(comparisonRoot, 'jar-metrics.json')
-            project.exec {
+            textureExec.exec {
                 commandLine textureAuditPython,
                         textureAuditTool,
                         'metrics',

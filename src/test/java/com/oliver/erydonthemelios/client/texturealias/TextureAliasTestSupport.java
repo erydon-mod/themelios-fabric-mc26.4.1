@@ -1,13 +1,13 @@
 package com.oliver.erydonthemelios.client.texturealias;
 
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackInfo;
-import net.minecraft.resource.ResourcePackSource;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.resource.metadata.ResourceMetadataReader;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.metadata.MetadataSectionType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -24,7 +24,7 @@ import java.util.Set;
 final class TextureAliasTestSupport {
     static final String NAMESPACE = "erydon";
     static final String ALIAS_PATH = "textures/block/pilot_alias.png";
-    static final Identifier ALIAS = Identifier.of(NAMESPACE, ALIAS_PATH);
+    static final Identifier ALIAS = Identifier.fromNamespaceAndPath(NAMESPACE, ALIAS_PATH);
 
     private TextureAliasTestSupport() {
     }
@@ -40,7 +40,7 @@ final class TextureAliasTestSupport {
             String aliasPath,
             String contents
     ) {
-        Identifier alias = Identifier.of(namespace, aliasPath);
+        Identifier alias = Identifier.fromNamespaceAndPath(namespace, aliasPath);
         byte[] canonicalBytes = bytes(contents);
         Identifier blob = blobId(namespace, canonicalBytes);
         pack.putBytes(blob, canonicalBytes);
@@ -56,13 +56,13 @@ final class TextureAliasTestSupport {
             Map<Identifier, Identifier> aliases
     ) {
         pack.put(
-                Identifier.of(namespace, TextureAliasManifest.MANIFEST_PATH),
+                Identifier.fromNamespaceAndPath(namespace, TextureAliasManifest.MANIFEST_PATH),
                 manifest(namespace, aliases)
         );
     }
 
     static Identifier blobId(String namespace, byte[] contents) {
-        return Identifier.of(
+        return Identifier.fromNamespaceAndPath(
                 namespace,
                 "texture_blobs/" + sha256(contents) + ".png"
         );
@@ -136,17 +136,17 @@ final class TextureAliasTestSupport {
     record AliasFixture(FakePack pack, Identifier alias, Identifier blob) {
     }
 
-    static class FakePack implements ResourcePack {
-        private final ResourcePackInfo info;
+    static class FakePack implements PackResources {
+        private final PackLocationInfo info;
         private final Map<Identifier, byte[]> resources = new LinkedHashMap<>();
         private final Map<Identifier, Integer> supplierReads = new LinkedHashMap<>();
         private int closeCount;
 
         FakePack(String id) {
-            this.info = new ResourcePackInfo(
+            this.info = new PackLocationInfo(
                     id,
-                    Text.literal(id),
-                    ResourcePackSource.NONE,
+                    Component.literal(id),
+                    PackSource.DEFAULT,
                     Optional.empty()
             );
         }
@@ -168,13 +168,13 @@ final class TextureAliasTestSupport {
         }
 
         @Override
-        public InputSupplier<InputStream> openRoot(String... segments) {
+        public IoSupplier<InputStream> getRootResource(String... segments) {
             return null;
         }
 
         @Override
-        public InputSupplier<InputStream> open(ResourceType type, Identifier id) {
-            byte[] value = type == ResourceType.CLIENT_RESOURCES
+        public IoSupplier<InputStream> getResource(PackType type, Identifier id) {
+            byte[] value = type == PackType.CLIENT_RESOURCES
                     ? resources.get(id)
                     : null;
             return value == null
@@ -186,13 +186,13 @@ final class TextureAliasTestSupport {
         }
 
         @Override
-        public void findResources(
-                ResourceType type,
+        public void listResources(
+                PackType type,
                 String namespace,
                 String prefix,
-                ResultConsumer consumer
+                ResourceOutput consumer
         ) {
-            if (type != ResourceType.CLIENT_RESOURCES) {
+            if (type != PackType.CLIENT_RESOURCES) {
                 return;
             }
             resources.entrySet().stream()
@@ -209,8 +209,8 @@ final class TextureAliasTestSupport {
         }
 
         @Override
-        public Set<String> getNamespaces(ResourceType type) {
-            if (type != ResourceType.CLIENT_RESOURCES) {
+        public Set<String> getNamespaces(PackType type) {
+            if (type != PackType.CLIENT_RESOURCES) {
                 return Set.of();
             }
             Set<String> namespaces = new LinkedHashSet<>();
@@ -219,12 +219,12 @@ final class TextureAliasTestSupport {
         }
 
         @Override
-        public <T> T parseMetadata(ResourceMetadataReader<T> metaReader) {
+        public <T> T getMetadataSection(MetadataSectionType<T> metaReader) {
             return null;
         }
 
         @Override
-        public ResourcePackInfo getInfo() {
+        public PackLocationInfo location() {
             return info;
         }
 
@@ -254,8 +254,8 @@ final class TextureAliasTestSupport {
         }
 
         @Override
-        public InputSupplier<InputStream> open(ResourceType type, Identifier id) {
-            if (type != ResourceType.CLIENT_RESOURCES) {
+        public IoSupplier<InputStream> getResource(PackType type, Identifier id) {
+            if (type != PackType.CLIENT_RESOURCES) {
                 return null;
             }
             openCount++;
@@ -263,8 +263,8 @@ final class TextureAliasTestSupport {
         }
 
         @Override
-        public Set<String> getNamespaces(ResourceType type) {
-            return type == ResourceType.CLIENT_RESOURCES ? namespaces : Set.of();
+        public Set<String> getNamespaces(PackType type) {
+            return type == PackType.CLIENT_RESOURCES ? namespaces : Set.of();
         }
     }
 }

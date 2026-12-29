@@ -1,13 +1,13 @@
 package com.oliver.erydonthemelios.client.config;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ThemeliosControlTextureTest {
     @Test
     void movingARealButtonDoesNotResampleItsTexture() {
-        var button = new ThemeliosConfigUi.Button(40, 160, 248, Text.literal("Setting"), ignored -> { },
+        var button = new ThemeliosConfigUi.Button(40, 160, 248, Component.literal("Setting"), ignored -> { },
                 ThemeliosConfigUi.Button.Style.NEUTRAL);
         var sample = button.controlSample();
         for (int scroll : new int[] {0, 1, 26, 80, 200, 400}) {
@@ -20,13 +20,13 @@ class ThemeliosControlTextureTest {
 
     @Test
     void neighboringButtonsKeepDifferentStableSamples() {
-        var first = new ThemeliosConfigUi.Button(40, 160, 248, Text.literal("First"), ignored -> { },
+        var first = new ThemeliosConfigUi.Button(40, 160, 248, Component.literal("First"), ignored -> { },
                 ThemeliosConfigUi.Button.Style.NEUTRAL);
-        var second = new ThemeliosConfigUi.Button(40, 186, 248, Text.literal("Second"), ignored -> { },
+        var second = new ThemeliosConfigUi.Button(40, 186, 248, Component.literal("Second"), ignored -> { },
                 ThemeliosConfigUi.Button.Style.NEUTRAL);
         assertNotEquals(first.controlSample(), second.controlSample());
         var expected = first.controlSample();
-        var rebuilt = new ThemeliosConfigUi.Button(40, 160, 248, Text.literal("Rebuilt"), ignored -> { },
+        var rebuilt = new ThemeliosConfigUi.Button(40, 160, 248, Component.literal("Rebuilt"), ignored -> { },
                 ThemeliosConfigUi.Button.Style.NEUTRAL);
         assertEquals(expected, rebuilt.controlSample(), "Rebuilding the same layout must not randomize its texture");
     }

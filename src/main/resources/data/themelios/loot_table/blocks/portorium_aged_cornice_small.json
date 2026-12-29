@@ -7,67 +7,57 @@
         {
           "type": "minecraft:item",
           "name": "themelios:portorium_aged_cornice_small",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 2,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "themelios:portorium_aged_cornice_small",
-                  "properties": {
-                    "shape": "north_east"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "themelios:portorium_aged_cornice_small",
+                "state": {
+                  "shape": "north_east"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 2,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "themelios:portorium_aged_cornice_small",
-                  "properties": {
-                    "shape": "east_south"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "themelios:portorium_aged_cornice_small",
+                "state": {
+                  "shape": "east_south"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 2,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "themelios:portorium_aged_cornice_small",
-                  "properties": {
-                    "shape": "south_west"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "themelios:portorium_aged_cornice_small",
+                "state": {
+                  "shape": "south_west"
                 }
-              ]
+              }
             },
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 2,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "themelios:portorium_aged_cornice_small",
-                  "properties": {
-                    "shape": "west_north"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "themelios:portorium_aged_cornice_small",
+                "state": {
+                  "shape": "west_north"
                 }
-              ]
+              }
             }
           ]
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ]
 }

@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.8.9'
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
     id 'maven-publish'
 }
 
@@ -47,7 +47,7 @@ def textureDedupePython = providers.gradleProperty('textureDedupePython')
 def textureDedupeTool = file('tools/texture_dedupe.py')
 def textureDedupeTests = file('tools/test_texture_dedupe.py')
 def textureDedupeConfig = file('config/texture-dedupe-source.json')
-def textureDedupeSourceId = 'themelios-native-mc1.21.1'
+def textureDedupeSourceId = 'themelios-native-mc26.4.1'
 def textureDedupeReportDir = layout.buildDirectory.dir('reports/texture-dedupe')
 def textureDedupeInventoryJson = textureDedupeReportDir.map {
     it.file('inventory.json')
@@ -63,37 +63,27 @@ def idMigrationManifest = file('src/main/resources/data/themelios/id_migration.t
 def idMigrationReport = layout.buildDirectory.file('reports/id-migration/source-audit.json')
 
 repositories {
-    maven { url = 'https://maven.fabricmc.net/' }
-    maven { url = 'https://maven.shedaniel.me/' }
-    maven { url = 'https://maven.blamejared.com' }
-    maven { url = 'https://maven.terraformersmc.com/releases/' }
-    maven { url = 'https://api.modrinth.com/maven' }
     mavenCentral()
+    maven { url = 'https://maven.terraformersmc.com/releases/' }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings "net.fabricmc:yarn:${yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
-    // Optional settings entry point; Mod Menu is never bundled or required.
-    modCompileOnly "com.terraformersmc:modmenu:11.0.4"
-    modRuntimeOnly "com.terraformersmc:modmenu:11.0.4"
-    modCompileOnly "me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}"
-    modRuntimeOnly "me.shedaniel:RoughlyEnoughItems-fabric:${rei_version}"
-    modCompileOnly("mezz.jei:jei-1.21.1-fabric:${jei_version}") {
-        transitive = false
-    }
-    modCompileOnly "dev.emi:emi-fabric:${emi_version}:api"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    compileOnly "com.terraformersmc:modmenu:${modmenu_version}"
+    runtimeOnly "com.terraformersmc:modmenu:${modmenu_version}"
+    // Pin the Fabric artifacts as the same upstream versions also ship on other loaders.
+    compileOnly("maven.modrinth:architectury-api:QlKFQWl8") { transitive = false } // 23.3.6
+    compileOnly("maven.modrinth:rei:xV4m3YdH") { transitive = false } // 26.4.827
+    compileOnly("maven.modrinth:jei:91ezNmj9") { transitive = false } // 32.5.0.18
 
-    modRuntimeOnly "maven.modrinth:sodium:mc1.21.1-0.6.13-fabric"
-    modRuntimeOnly "maven.modrinth:iris:1.8.8+1.21.1-fabric"
-
-    testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
-
-    runtimeOnly "org.anarres:jcpp:1.4.14"
-    runtimeOnly "org.antlr:antlr4-runtime:4.13.1"
-    runtimeOnly "io.github.douira:glsl-transformer:2.0.1"
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.11.4"
 }
 
 loom {
@@ -107,12 +97,12 @@ loom {
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
+    options.release = 25
     options.encoding = 'UTF-8'
 }
 
@@ -199,7 +189,7 @@ tasks.register('verifyCollectionPackProfiles', JavaExec) {
     def probeMod = probeRoot.map { it.dir('probe-mod') }
     classpath = sourceSets.test.runtimeClasspath + files(probeMod)
     mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotClient'
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     maxHeapSize = '1G'
     systemProperty 'fabric.development', 'true'
     systemProperty 'fabric.remapClasspathFile', file('.gradle/loom-cache/remapClasspath.txt').absolutePath
@@ -243,7 +233,33 @@ tasks.withType(ProcessResources).configureEach {
     }
 }
 
+interface BuildServices {
+    @javax.inject.Inject ExecOperations getExec()
+}
+ext.textureExec = objects.newInstance(BuildServices).exec
+
+// Item definitions are separate from model geometry since 1.21.4.
+// Generate them from the canonical item models, including the tab emblem.
+def itemDefinitions = layout.buildDirectory.dir('generated/itemDefinitions')
+def generateItemDefinitions = tasks.register('generateItemDefinitions') {
+    def models = fileTree('src/main/resources/assets/themelios/models/item') { include '*.json' }
+    inputs.files(models).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(itemDefinitions)
+    doLast {
+        def output = itemDefinitions.get().dir('assets/themelios/items').asFile
+        output.deleteDir()
+        output.mkdirs()
+        models.each { model ->
+            def id = model.name.substring(0, model.name.length() - 5)
+            new File(output, model.name).setText(groovy.json.JsonOutput.toJson([
+                    model: [type: 'minecraft:model', model: "themelios:item/${id}"]
+            ]) + '\n', 'UTF-8')
+        }
+    }
+}
+
 tasks.named('processResources') {
+    from(generateItemDefinitions)
     inputs.property('textureDedupeEnabled', textureDedupeEnabled)
     if (textureDedupeEnabled) {
         dependsOn tasks.named('textureDedupePlan')
@@ -264,7 +280,7 @@ tasks.named('processResources') {
         def reportDir = textureDedupeReportDir.get().asFile
         reportDir.mkdirs()
         def applyReport = new File(reportDir, 'apply.json')
-        project.exec {
+        textureExec.exec {
             commandLine textureDedupePython,
                     textureDedupeTool,
                     'apply',
@@ -272,7 +288,7 @@ tasks.named('processResources') {
                     '--stage-root', destinationDir,
                     '--report-out', applyReport
         }.assertNormalExitValue()
-        project.exec {
+        textureExec.exec {
             commandLine textureDedupePython,
                     textureDedupeTool,
                     'validate',

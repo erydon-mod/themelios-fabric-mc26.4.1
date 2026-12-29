@@ -7,28 +7,24 @@
         {
           "type": "minecraft:item",
           "name": "themelios:laurentium_tiled_slab",
-          "functions": [
+          "modifier": [
             {
-              "function": "minecraft:set_count",
+              "type": "minecraft:set_count",
               "count": 2,
-              "conditions": [
-                {
-                  "condition": "minecraft:block_state_property",
-                  "block": "themelios:laurentium_tiled_slab",
-                  "properties": {
-                    "type": "double"
-                  }
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "themelios:laurentium_tiled_slab",
+                "state": {
+                  "type": "double"
                 }
-              ]
+              }
             }
           ]
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ]
 }

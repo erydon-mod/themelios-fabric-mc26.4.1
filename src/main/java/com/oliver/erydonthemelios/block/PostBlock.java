@@ -1,32 +1,33 @@
 package com.oliver.erydonthemelios.block;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.Waterloggable;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.state.property.EnumProperty;
-import net.minecraft.state.property.IntProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.BlockMirror;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.StringIdentifiable;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.WorldAccess;
-import net.minecraft.world.WorldView;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LevelReader;
 
 @SuppressWarnings("deprecation")
-public class PostBlock extends Block implements Waterloggable {
-    public static final IntProperty LAYERS = Properties.LAYERS;
-    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    public static final EnumProperty<AxisMode> AXIS = EnumProperty.of("axis", AxisMode.class);
+public class PostBlock extends Block implements SimpleWaterloggedBlock {
+    public static final IntegerProperty LAYERS = BlockStateProperties.LAYERS;
+    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
+    public static final EnumProperty<AxisMode> AXIS = EnumProperty.create("axis", AxisMode.class);
 
     private static final VoxelShape[][] SHAPES = new VoxelShape[AxisMode.values().length][8];
 
@@ -36,106 +37,105 @@ public class PostBlock extends Block implements Waterloggable {
             int min = (16 - d) / 2;
             int max = min + d;
 
-            SHAPES[AxisMode.VERTICAL.ordinal()][i - 1] = Block.createCuboidShape(min, 0, min, max, 16, max);
-            SHAPES[AxisMode.HORIZONTAL_X.ordinal()][i - 1] = Block.createCuboidShape(0, min, min, 16, max, max);
-            SHAPES[AxisMode.HORIZONTAL_Z.ordinal()][i - 1] = Block.createCuboidShape(min, min, 0, max, max, 16);
+            SHAPES[AxisMode.VERTICAL.ordinal()][i - 1] = Block.box(min, 0, min, max, 16, max);
+            SHAPES[AxisMode.HORIZONTAL_X.ordinal()][i - 1] = Block.box(0, min, min, 16, max, max);
+            SHAPES[AxisMode.HORIZONTAL_Z.ordinal()][i - 1] = Block.box(min, min, 0, max, max, 16);
         }
     }
 
-    public PostBlock(Settings settings) {
-        super(settings.nonOpaque());
-        this.setDefaultState(this.stateManager.getDefaultState()
-                .with(LAYERS, 1)
-                .with(WATERLOGGED, false)
-                .with(AXIS, AxisMode.VERTICAL));
+    public PostBlock(Properties properties) {
+        super(properties.noOcclusion());
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(LAYERS, 1)
+                .setValue(WATERLOGGED, false)
+                .setValue(AXIS, AxisMode.VERTICAL));
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(LAYERS, WATERLOGGED, AXIS);
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES[state.get(AXIS).ordinal()][state.get(LAYERS) - 1];
+    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return SHAPES[state.getValue(AXIS).ordinal()][state.getValue(LAYERS) - 1];
     }
 
     @Override
-    public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES[state.get(AXIS).ordinal()][state.get(LAYERS) - 1];
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return SHAPES[state.getValue(AXIS).ordinal()][state.getValue(LAYERS) - 1];
     }
 
     @Override
-    public boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
+    public boolean canSurvive(BlockState state, LevelReader world, BlockPos pos) {
         return true;
     }
 
     @Override
-    public boolean canReplace(BlockState state, ItemPlacementContext context) {
-        if (context.getStack().isOf(asItem())) {
-            return LayerPlacement.canMerge(state.get(LAYERS), context,
-                    LayerPlacement.postFaces(switch (state.get(AXIS)) {
+    public boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
+        if (context.getItemInHand().is(asItem())) {
+            return LayerPlacement.canMerge(state.getValue(LAYERS), context,
+                    LayerPlacement.postFaces(switch (state.getValue(AXIS)) {
                         case VERTICAL -> Direction.Axis.Y;
                         case HORIZONTAL_X -> Direction.Axis.X;
                         case HORIZONTAL_Z -> Direction.Axis.Z;
                     }));
         }
-        return state.get(LAYERS) == 1 && super.canReplace(state, context);
+        return state.getValue(LAYERS) == 1 && super.canBeReplaced(state, context);
     }
 
     @Override
-    public BlockState getPlacementState(ItemPlacementContext ctx) {
-        BlockPos pos = ctx.getBlockPos();
-        BlockState existing = ctx.getWorld().getBlockState(pos);
-        if (existing.isOf(this)) {
-            if (!canReplace(existing, ctx)) {
+    public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        BlockPos pos = ctx.getClickedPos();
+        BlockState existing = ctx.getLevel().getBlockState(pos);
+        if (existing.is(this)) {
+            if (!canBeReplaced(existing, ctx)) {
                 return null;
             }
             return existing
-                    .with(LAYERS, Math.min(8, existing.get(LAYERS) + 1))
-                    .with(WATERLOGGED, existing.get(WATERLOGGED))
-                    .with(AXIS, existing.get(AXIS));
+                    .setValue(LAYERS, Math.min(8, existing.getValue(LAYERS) + 1));
         }
 
-        boolean waterlogged = ctx.getWorld().getFluidState(pos).getFluid() == Fluids.WATER;
-        return this.getDefaultState()
-                .with(AXIS, AxisMode.fromSide(ctx.getSide()))
-                .with(WATERLOGGED, waterlogged);
+        boolean waterlogged = ctx.getLevel().getFluidState(pos).getType() == Fluids.WATER;
+        return this.defaultBlockState()
+                .setValue(AXIS, AxisMode.fromSide(ctx.getClickedFace()))
+                .setValue(WATERLOGGED, waterlogged);
     }
 
 
     @Override
     public FluidState getFluidState(BlockState state) {
-        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource() : super.getFluidState(state);
     }
 
     @Override
-    public BlockState rotate(BlockState state, BlockRotation rotation) {
-        AxisMode axis = state.get(AXIS);
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        AxisMode axis = state.getValue(AXIS);
         if (axis == AxisMode.VERTICAL) {
             return state;
         }
-        if (rotation == BlockRotation.CLOCKWISE_90 || rotation == BlockRotation.COUNTERCLOCKWISE_90) {
-            return state.with(AXIS, axis == AxisMode.HORIZONTAL_X ? AxisMode.HORIZONTAL_Z : AxisMode.HORIZONTAL_X);
+        if (rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90) {
+            return state.setValue(AXIS, axis == AxisMode.HORIZONTAL_X ? AxisMode.HORIZONTAL_Z : AxisMode.HORIZONTAL_X);
         }
         return state;
     }
 
     @Override
-    public BlockState mirror(BlockState state, BlockMirror mirror) {
+    public BlockState mirror(BlockState state, Mirror mirror) {
         return state;
     }
 
     @Override
-    public BlockState getStateForNeighborUpdate(BlockState state, Direction dir, BlockState neighborState,
-                                                WorldAccess world, BlockPos pos, BlockPos neighborPos) {
-        if (state.get(WATERLOGGED)) {
-            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+    public BlockState updateShape(BlockState state, LevelReader world, ScheduledTickAccess ticks,
+                                  BlockPos pos, Direction direction, BlockPos neighborPos,
+                                  BlockState neighborState, RandomSource random) {
+        if (state.getValue(WATERLOGGED)) {
+            ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(world));
         }
-        return super.getStateForNeighborUpdate(state, dir, neighborState, world, pos, neighborPos);
+        return state;
     }
 
-    public enum AxisMode implements StringIdentifiable {
+    public enum AxisMode implements StringRepresentable {
         VERTICAL("y"),
         HORIZONTAL_X("x"),
         HORIZONTAL_Z("z");
@@ -155,8 +155,13 @@ public class PostBlock extends Block implements Waterloggable {
         }
 
         @Override
-        public String asString() {
+        public String getSerializedName() {
             return this.name;
         }
+    }
+
+    @Override
+    protected boolean skipRendering(BlockState state, BlockState neighbor, Direction side) {
+        return StoneFaceCulling.hidden(state, neighbor, side);
     }
 }

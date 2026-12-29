@@ -1,9 +1,9 @@
-# ERYDON Themelios for Fabric 1.21.1
+# ERYDON Themelios for Fabric 26.4.1
 
 ![ERYDON Themelios animated logo](docs/branding/themelios-logo.gif)
 
 ERYDON Themelios provides ERYDON's compact catalogue of basic architectural shapes
-for Minecraft 1.21.1.
+for Minecraft 26.4.1.
 
 Use compat3 builds of all installed family mods. If you use a Collection
 resource pack, choose its compat3 release too.
@@ -13,20 +13,22 @@ Themelios reads connected texture rules only from
 their relative paths. Keep images and atlas entries at their existing paths.
 Reload with F3+T after changing packs.
 
-Version 1.7.3 uses native 16x textures. The unified ERYDON Collection 32x and
+Version 1.7.4 uses native 16x textures. The unified ERYDON Collection 32x and
 64x resource packs support ERYDON Themelios, ERYDON, and Daedalon together.
 Connected textures are rendered by the built-in Synapheia engine; Continuity
 is neither required nor bundled.
 
-For Minecraft 1.21.1, use Java 21, Fabric Loader 0.19.3 or newer and Fabric API
-0.116.2+1.21.1 or newer. Earlier Fabric API versions lack the registry aliases
-needed to load older block and item names.
-Sodium and Iris are optional. Sodium 0.6 supports connected textures directly
-and does not need Indium.
+For Minecraft 26.4.1, use Java 25, Fabric Loader 0.20.1 or newer and Fabric API
+0.170.1+26.4.1. Optional item browser integrations cover REI and JEI. This
+target omits EMI because it has no release for 26.4.1.
 
-Version 1.7.0 introduced the 648 Tiled blocks from Themelios for Minecraft 1.20.1
-to this target. Search for `tile` or `grout` to find the 12 shapes in 27 stones,
-each in standard and aged finishes. Older 1.21.1 versions lack these blocks.
+Synapheia now streams quads through Fabric's renderer, caches rule lookups
+per reload and skips clipping when geometry fits inside a single tile.
+Solid stone shapes omit completely covered faces. For resource packs that
+change those shapes, set `-Derydon.perf.stoneFaceCulling=false`.
+
+Search for `tile` or `grout` to find all 648 tiled blocks. The catalogue
+includes 12 shapes in 27 stones, each in standard and aged finishes.
 
 **Changed in 1.7.1**
 
@@ -41,7 +43,7 @@ Publishing this source does not change those licence terms.
 
 Source and issue tracking are available at
 [erydon-mod/themelios](https://github.com/erydon-mod/themelios).
-This branch targets Minecraft 1.21.1. Choose
+This branch targets Minecraft 26.4.1. For older versions, choose
 [Minecraft 1.20.1 (`main`)](https://github.com/erydon-mod/themelios/tree/main) or
 [Minecraft 1.21.1 (`codex/fabric-1.21.1`)](https://github.com/erydon-mod/themelios/tree/codex/fabric-1.21.1)
 for the matching source.
@@ -51,7 +53,7 @@ for the matching source.
 See [Stone meshes](docs/STONE_MESHES.md) for coverage, resource-pack behaviour
 and the geometry checks.
 
-Use Java 21 and Python 3 to run source validation without packaging a JAR:
+Use Java 25 and Python 3 to run source validation without packaging a JAR:
 
 ```text
 python -m pip install Pillow
@@ -75,8 +77,8 @@ GitHub Actions runs these same source and server checks without packaging a JAR.
 To build the release JAR after validation, run:
 
 ```text
-bash ./gradlew --no-daemon remapJar
+bash ./gradlew --no-daemon jar
 ```
 
 The output is
-`build/libs/themelios-fabric-mc1.21.1-compat3-1.7.3.jar`.
+`build/libs/themelios-fabric-mc26.4.1-compat3-1.7.4.jar`.

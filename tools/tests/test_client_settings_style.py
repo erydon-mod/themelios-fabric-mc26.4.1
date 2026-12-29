@@ -32,7 +32,7 @@ class ClientSettingsStyleTest(unittest.TestCase):
         self.assertEqual(["themelios:cinzel.ttf"], [entry["file"] for entry in fonts])
         references = {entry["id"]: entry for entry in provider["providers"] if entry["type"] == "reference"}
         self.assertIn("minecraft:include/unifont", references, "Display text must retain the Unicode fallback")
-        if "minecraft_version=1.21.1" in (ROOT / "gradle.properties").read_text(encoding="utf-8"):
+        if "minecraft_version=26.4.1" in (ROOT / "gradle.properties").read_text(encoding="utf-8"):
             self.assertEqual({"uniform": False}, references["minecraft:include/default"]["filter"])
         contract = json.loads((ROOT / "config/client-settings-style-assets.json").read_text(encoding="utf-8"))
         license_file = ROOT / contract["font_license"]["path"]

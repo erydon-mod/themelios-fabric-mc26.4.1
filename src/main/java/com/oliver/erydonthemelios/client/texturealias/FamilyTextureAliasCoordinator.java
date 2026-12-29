@@ -4,7 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.CustomValue;
 import net.fabricmc.loader.api.metadata.ModMetadata;
-import net.minecraft.resource.ResourcePack;
+import net.minecraft.server.packs.PackResources;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,13 +27,21 @@ public final class FamilyTextureAliasCoordinator {
     private FamilyTextureAliasCoordinator() {
     }
 
-    public static ResourcePack wrapFamilyNamespaces(ResourcePack pack) {
+    public static PackResources wrapFamilyNamespaces(PackResources pack) {
         return isLeader()
                 ? TextureAliasResourcePack.wrapFamilyNamespaces(pack)
                 : pack;
     }
 
     public static boolean isLeader() {
+        return Election.LEADER;
+    }
+
+    private static final class Election {
+        static final boolean LEADER = elect();
+    }
+
+    private static boolean elect() {
         String leader = FabricLoader.getInstance().getAllMods().stream()
                 .map(ModContainer::getMetadata)
                 .filter(FamilyTextureAliasCoordinator::hasResolverCapability)

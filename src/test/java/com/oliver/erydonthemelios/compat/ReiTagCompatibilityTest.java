@@ -20,7 +20,7 @@ class ReiTagCompatibilityTest {
         var declared = mod.getAsJsonObject("custom").getAsJsonArray("erydon:rei_tag_loading");
         List<String> versions = new ArrayList<>();
         declared.forEach(v -> versions.add(v.getAsString()));
-        assertEquals(List.of("16.0.799"), versions);
+        assertEquals(List.of("26.4.827"), versions);
         String self = mod.get("id").getAsString();
         for (String version : versions) {
             for (int mask = 0; mask < 8; mask++) {

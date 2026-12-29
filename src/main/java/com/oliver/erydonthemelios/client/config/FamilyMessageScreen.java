@@ -1,13 +1,13 @@
 package com.oliver.erydonthemelios.client.config;
 
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 /** A readable, scrollable error page that preserves the parent's unsaved draft. */
 final class FamilyMessageScreen extends ThemeliosSettingsPage {
-    private final Text message;
+    private final Component message;
 
-    FamilyMessageScreen(Screen parent, Text message) {
+    FamilyMessageScreen(Screen parent, Component message) {
         super(parent, parent.getTitle());
         this.message = message;
     }

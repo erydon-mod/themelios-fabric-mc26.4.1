@@ -7,26 +7,22 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.oliver.erydonthemelios.client.model.SpiralStairCtmGeometry.Vertex;
 import com.oliver.erydonthemelios.client.texturealias.TextureAliasResourcePack;
-import net.minecraft.client.render.model.BakedQuadFactory;
-import net.minecraft.client.render.model.BasicBakedModel;
-import net.minecraft.client.render.model.ModelRotation;
-import net.minecraft.client.render.model.json.JsonUnbakedModel;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteContents;
-import net.minecraft.client.texture.SpriteDimensions;
-import net.minecraft.client.util.ModelIdentifier;
-import net.minecraft.resource.DirectoryResourcePack;
-import net.minecraft.resource.LifecycledResourceManagerImpl;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackInfo;
-import net.minecraft.resource.ResourcePackSource;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.resource.metadata.ResourceMetadata;
-import net.minecraft.text.Text;
-import net.minecraft.resource.ZipResourcePack;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.resources.model.cuboid.CuboidModel;
+import net.minecraft.client.resources.model.cuboid.UnbakedCuboidGeometry;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.resources.metadata.animation.FrameSize;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.FilePackResources;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -66,27 +62,30 @@ final class TiledShapeCoverageTest {
         if (pack != null && !pack.isBlank()) verify(Path.of(pack), size);
     }
 
-    private static ResourcePackInfo packInfo(String id) {
-        return new ResourcePackInfo(id, Text.literal(id), ResourcePackSource.NONE, Optional.empty());
+    private static PackLocationInfo packInfo(String id) {
+        return new PackLocationInfo(id, Component.literal(id), PackSource.DEFAULT, Optional.empty());
     }
 
     private static void verify(Path pack, int size) throws Exception {
-        List<ResourcePack> packs = new ArrayList<>();
-        packs.add(new DirectoryResourcePack(packInfo("themelios-native"), NATIVE));
+        List<PackResources> packs = new ArrayList<>();
+        packs.add(new PathPackResources(packInfo("themelios-native"), NATIVE));
         if (pack != null) packs.add(TextureAliasResourcePack.wrapFamilyNamespaces(
-                new ZipResourcePack.ZipBackedFactory(pack).open(packInfo(pack.getFileName().toString()))));
-        try (var resources = new LifecycledResourceManagerImpl(ResourceType.CLIENT_RESOURCES, packs)) {
+                new FilePackResources.FileResourcesSupplier(pack).openResources(packInfo(pack.getFileName().toString()),
+                        new net.minecraft.server.packs.repository.Pack.Metadata(Component.empty(),
+                                net.minecraft.server.packs.repository.PackCompatibility.COMPATIBLE,
+                                net.minecraft.world.flag.FeatureFlagSet.of(), List.of())).findFirst().orElseThrow()));
+        try (var resources = new MultiPackResourceManager(PackType.CLIENT_RESOURCES, packs)) {
             var snapshot = SynapheiaService.publish(SynapheiaManifest.load(resources));
             var models = new ModelGraph(resources);
             Set<Identifier> stockTiles = new HashSet<>();
             Map<String, Integer> forms = new HashMap<>();
             int variants = 0;
-            for (var asset : resources.findResources("blockstates", id ->
+            for (var asset : resources.listResources("blockstates", id ->
                     id.getNamespace().equals("themelios") && id.getPath().contains("_tiled_")).entrySet()) {
                 String path = asset.getKey().getPath().substring("blockstates/".length()).replace(".json", "");
-                Identifier block = Identifier.of("themelios", path);
+                Identifier block = Identifier.fromNamespaceAndPath("themelios", path);
                 String bank = "optifine/ctm/" + path.substring(0, path.indexOf("_tiled_"));
-                Identifier stock = Identifier.of("minecraft", bank + "/0");
+                Identifier stock = Identifier.fromNamespaceAndPath("minecraft", bank + "/0");
                 String form = path.substring(path.indexOf("_tiled_") + "_tiled_".length());
                 assertTrue(FORMS.contains(form), path);
                 forms.merge(form, 1, Integer::sum);
@@ -99,10 +98,10 @@ final class TiledShapeCoverageTest {
                 for (Direction face : Direction.values()) {
                     assertSame(rule, snapshot.repeatRuleFor(block, face, stock), path);
                 }
-                try (var reader = asset.getValue().getReader()) {
+                try (var reader = asset.getValue().openAsReader()) {
                     var blockstate = JsonParser.parseReader(reader).getAsJsonObject();
                     JsonObject source = readJson(resources,
-                            Identifier.of("themelios", "blockstates/" + sourcePath + ".json"));
+                            Identifier.fromNamespaceAndPath("themelios", "blockstates/" + sourcePath + ".json"));
                     verifyStateStructure(source, blockstate, models);
                     if (pack == null) verifyLoot(sourcePath, path);
                     if (blockstate.has("multipart")) {
@@ -127,9 +126,7 @@ final class TiledShapeCoverageTest {
                     assertTrue(tile.getPath().startsWith(bank + "/"));
                     if (stockTiles.add(tile)) verifySprite(resources, tile, size);
                 }
-                assertInstanceOf(SynapheiaGroutPreviewModel.class, SynapheiaModelLoadingPlugin.wrapModel(
-                        new ModelIdentifier(block, "inventory"),
-                        new BasicBakedModel(List.of(), emptyFaces(), true, true, true, null, null, null), snapshot));
+                assertTrue(SynapheiaGrout.maskIds().contains(rule.grout().maskId(size)), path);
                 variants++;
             }
             assertEquals(648, variants);
@@ -144,10 +141,8 @@ final class TiledShapeCoverageTest {
     }
 
     private static void verifyPlacedOwner(SynapheiaService.Snapshot snapshot, Identifier block, String state) {
-        var placed = new ModelIdentifier(block, state);
-        assertTrue(SynapheiaModelLoadingPlugin.ownsCtmModel(placed), placed.toString());
-        assertInstanceOf(SynapheiaRepeatBakedModel.class, SynapheiaModelLoadingPlugin.wrapModel(
-                placed, new BasicBakedModel(List.of(), emptyFaces(), true, true, true, null, null, null), snapshot));
+        assertTrue(SynapheiaModelLoadingPlugin.ownsCtmModel(block), block + "#" + state);
+        assertNotNull(snapshot.groutRuleFor(block));
     }
 
     private static void verifyStateStructure(JsonElement original, JsonElement tiled, ModelGraph models)
@@ -194,10 +189,10 @@ final class TiledShapeCoverageTest {
         return value.equals(new JsonPrimitive(original)) ? new JsonPrimitive(tiled) : value;
     }
 
-    private static JsonObject readJson(LifecycledResourceManagerImpl resources, Identifier id) throws IOException {
+    private static JsonObject readJson(MultiPackResourceManager resources, Identifier id) throws IOException {
         var resource = resources.getResource(id);
         if (resource.isPresent()) {
-            try (var reader = resource.get().getReader()) {
+            try (var reader = resource.get().openAsReader()) {
                 return JsonParser.parseReader(reader).getAsJsonObject();
             }
         }
@@ -210,15 +205,15 @@ final class TiledShapeCoverageTest {
     }
 
     private static final class ModelGraph {
-        private final LifecycledResourceManagerImpl resources;
+        private final MultiPackResourceManager resources;
         private final Map<Identifier, ModelData> cache = new HashMap<>();
 
-        private ModelGraph(LifecycledResourceManagerImpl resources) {
+        private ModelGraph(MultiPackResourceManager resources) {
             this.resources = resources;
         }
 
         private void verify(String path, Identifier stock) throws IOException {
-            ModelData model = resolve(Identifier.of(path));
+            ModelData model = resolve(Identifier.parse(path));
             assertEquals(stock.toString(), texture(model.textures(), "#particle"), path + " particle");
             assertFalse(model.elements().isEmpty(), path);
             for (JsonElement element : model.elements()) {
@@ -230,7 +225,7 @@ final class TiledShapeCoverageTest {
         }
 
         private void verifyGeometry(String original, String tiled) throws IOException {
-            assertEquals(resolve(Identifier.of(original)).elements(), resolve(Identifier.of(tiled)).elements(),
+            assertEquals(resolve(Identifier.parse(original)).elements(), resolve(Identifier.parse(tiled)).elements(),
                     tiled + " must retain its original component geometry");
         }
 
@@ -238,7 +233,7 @@ final class TiledShapeCoverageTest {
             ModelData known = cache.get(id);
             if (known != null) return known;
             JsonObject json = readJson(resources, id.withPath("models/" + id.getPath() + ".json"));
-            ModelData parent = json.has("parent") ? resolve(Identifier.of(json.get("parent").getAsString()))
+            ModelData parent = json.has("parent") ? resolve(Identifier.parse(json.get("parent").getAsString()))
                     : new ModelData(Map.of(), new JsonArray());
             Map<String, String> textures = new LinkedHashMap<>(parent.textures());
             if (json.has("textures")) json.getAsJsonObject("textures").entrySet()
@@ -257,15 +252,15 @@ final class TiledShapeCoverageTest {
                 assertNotNull(resolved, "Missing model texture " + value);
                 value = resolved;
             }
-            return Identifier.of(value).toString();
+            return Identifier.parse(value).toString();
         }
 
         private record ModelData(Map<String, String> textures, JsonArray elements) { }
     }
 
-    private static void verifySprite(LifecycledResourceManagerImpl resources, Identifier id, int size) throws IOException {
+    private static void verifySprite(MultiPackResourceManager resources, Identifier id, int size) throws IOException {
         try (var input = resources.getResource(id.withPath("textures/" + id.getPath() + ".png")).orElseThrow()
-                .getInputStream()) {
+                .open()) {
             var image = ImageIO.read(input);
             assertNotNull(image, id.toString());
             assertEquals(size, image.getWidth(), id.toString());
@@ -275,28 +270,27 @@ final class TiledShapeCoverageTest {
 
     @Test
     void actualCorniceAndCylinderQuadsProduceAlignedGroutInTheirPlacedProjection() throws IOException {
-        var id = Identifier.of("minecraft", "optifine/ctm/aganite/0");
-        try (var contents = new SpriteContents(id, new SpriteDimensions(64, 64), new NativeImage(64, 64, false),
-                ResourceMetadata.NONE)) {
-            Sprite stock = new Sprite(id, contents, 256, 256, 64, 64) { };
+        var id = Identifier.fromNamespaceAndPath("minecraft", "optifine/ctm/aganite/0");
+        try (var contents = new SpriteContents(id, new FrameSize(64, 64), new NativeImage(64, 64, false))) {
+            TextureAtlasSprite stock = new TextureAtlasSprite(id, contents, 256, 256, 64, 64, 0) { };
             for (String shape : List.of("cornice_small", "cornice_large", "cylinder_small", "cylinder_large")) {
                 String group = shape.substring(0, shape.indexOf('_'));
                 Path model = NATIVE.resolve("assets/erydon/models/block/" + group + "/" + shape + ".json");
                 try (var reader = java.nio.file.Files.newBufferedReader(model)) {
-                    var elements = JsonUnbakedModel.deserialize(reader).getElements();
+                    var elements = ((UnbakedCuboidGeometry) CuboidModel.fromStream(reader).geometry()).elements();
                     int groutQuads = 0;
                     int stoneQuads = 0;
                     for (int yaw : new int[]{0, 90, 180, 270}) {
-                        for (var element : elements) for (var side : element.faces.entrySet()) {
-                            var quad = new BakedQuadFactory().bake(element.from, element.to, side.getValue(), stock,
-                                    side.getKey(), ModelRotation.get(0, yaw), element.rotation, element.shade);
-                            var data = quad.getVertexData();
+                        for (var element : elements) for (var side : element.faces().entrySet()) {
+                            var quad = StoneMeshModelTest.bake(element, side.getValue(), stock,
+                                    side.getKey(), StoneMeshModelTest.rotation(0, yaw));
+                            var data = StoneMeshModelTest.vertices(quad);
                             List<Vertex> vertices = new ArrayList<>(4);
                             for (int i = 0; i < data.length; i += 8) {
                                 vertices.add(new Vertex(Float.intBitsToFloat(data[i]), Float.intBitsToFloat(data[i + 1]),
                                         Float.intBitsToFloat(data[i + 2]), -1, 0, false, 0, 0, 0, 0, 0));
                             }
-                            Direction face = quad.getFace();
+                            Direction face = quad.direction();
                             for (var cell : SpiralStairCtmGeometry.split(face, vertices)) {
                                 var partition = SynapheiaGrout.partition(cell.spriteVertices(face), 64, face, true);
                                 for (var piece : partition.pieces()) {
@@ -315,9 +309,4 @@ final class TiledShapeCoverageTest {
         }
     }
 
-    private static EnumMap<Direction, List<net.minecraft.client.render.model.BakedQuad>> emptyFaces() {
-        var faces = new EnumMap<Direction, List<net.minecraft.client.render.model.BakedQuad>>(Direction.class);
-        for (Direction direction : Direction.values()) faces.put(direction, List.of());
-        return faces;
-    }
 }

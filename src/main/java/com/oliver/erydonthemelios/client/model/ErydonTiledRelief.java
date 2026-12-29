@@ -1,9 +1,8 @@
 package com.oliver.erydonthemelios.client.model;
 
-import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
-import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -15,7 +14,7 @@ final class ErydonTiledRelief {
 
     private ErydonTiledRelief() { }
 
-    static boolean supportsContext(RenderContext context) {
+    static boolean supportsContext(QuadEmitter context) {
         if (TRANSPORT == null) return false;
         try {
             return (boolean) TRANSPORT.supportsContext().invokeExact(context);
@@ -58,7 +57,7 @@ final class ErydonTiledRelief {
             MethodHandles.Lookup lookup = MethodHandles.publicLookup();
             return new Transport(
                     lookup.findStatic(api, "supportsTileLocalContext",
-                            MethodType.methodType(boolean.class, RenderContext.class)),
+                            MethodType.methodType(boolean.class, QuadEmitter.class)),
                     lookup.findStatic(api, "tiledRenderType",
                             MethodType.methodType(short.class, Identifier.class, int.class, int.class)),
                     lookup.findStatic(api, "emitTileLocal",

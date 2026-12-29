@@ -148,7 +148,7 @@ def paths_for(tags, config, singular):
 
 def synchronise(check=False):
     properties = (ROOT / "gradle.properties").read_text(encoding="utf-8-sig")
-    singular = "minecraft_version=1.21." in properties
+    singular = "minecraft_version=26.4.1" in properties
     config = read(ROOT / "config/catalogue-tags.json")
     ids = catalogue()
     tags = expected_tags(ids, config)

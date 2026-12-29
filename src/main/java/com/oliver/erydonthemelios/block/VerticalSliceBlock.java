@@ -1,130 +1,130 @@
 package com.oliver.erydonthemelios.block;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.Waterloggable;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.state.property.DirectionProperty;
-import net.minecraft.state.property.IntProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.BlockMirror;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.WorldAccess;
-import net.minecraft.world.WorldView;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LevelReader;
 
 @SuppressWarnings("deprecation")
-public class VerticalSliceBlock extends Block implements Waterloggable {
-    public static final IntProperty LAYERS = Properties.LAYERS;
-    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
+public class VerticalSliceBlock extends Block implements SimpleWaterloggedBlock {
+    public static final IntegerProperty LAYERS = BlockStateProperties.LAYERS;
+    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     private static final VoxelShape[][] SHAPES = new VoxelShape[4][8];
 
     static {
         for (int i = 1; i <= 8; i++) {
             int d = i * 2;
-            SHAPES[idx(Direction.NORTH)][i - 1] = Block.createCuboidShape(0, 0, 0, d, 16, d);
-            SHAPES[idx(Direction.EAST)][i - 1] = Block.createCuboidShape(16 - d, 0, 0, 16, 16, d);
-            SHAPES[idx(Direction.SOUTH)][i - 1] = Block.createCuboidShape(16 - d, 0, 16 - d, 16, 16, 16);
-            SHAPES[idx(Direction.WEST)][i - 1] = Block.createCuboidShape(0, 0, 16 - d, d, 16, 16);
+            SHAPES[idx(Direction.NORTH)][i - 1] = Block.box(0, 0, 0, d, 16, d);
+            SHAPES[idx(Direction.EAST)][i - 1] = Block.box(16 - d, 0, 0, 16, 16, d);
+            SHAPES[idx(Direction.SOUTH)][i - 1] = Block.box(16 - d, 0, 16 - d, 16, 16, 16);
+            SHAPES[idx(Direction.WEST)][i - 1] = Block.box(0, 0, 16 - d, d, 16, 16);
         }
     }
 
-    public VerticalSliceBlock(Settings settings) {
-        super(settings.nonOpaque());
-        this.setDefaultState(this.stateManager.getDefaultState()
-                .with(LAYERS, 1)
-                .with(WATERLOGGED, false)
-                .with(FACING, Direction.NORTH));
+    public VerticalSliceBlock(Properties properties) {
+        super(properties.noOcclusion());
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(LAYERS, 1)
+                .setValue(WATERLOGGED, false)
+                .setValue(FACING, Direction.NORTH));
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(LAYERS, WATERLOGGED, FACING);
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES[idx(state.get(FACING))][state.get(LAYERS) - 1];
+    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return SHAPES[idx(state.getValue(FACING))][state.getValue(LAYERS) - 1];
     }
 
     @Override
-    public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES[idx(state.get(FACING))][state.get(LAYERS) - 1];
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return SHAPES[idx(state.getValue(FACING))][state.getValue(LAYERS) - 1];
     }
 
     @Override
-    public boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
+    public boolean canSurvive(BlockState state, LevelReader world, BlockPos pos) {
         return true;
     }
 
     @Override
-    public boolean canReplace(BlockState state, ItemPlacementContext context) {
-        if (context.getStack().isOf(asItem())) {
-            return LayerPlacement.canMerge(state.get(LAYERS), context,
-                    LayerPlacement.verticalSliceFaces(state.get(FACING)));
+    public boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
+        if (context.getItemInHand().is(asItem())) {
+            return LayerPlacement.canMerge(state.getValue(LAYERS), context,
+                    LayerPlacement.verticalSliceFaces(state.getValue(FACING)));
         }
-        return state.get(LAYERS) == 1 && super.canReplace(state, context);
+        return state.getValue(LAYERS) == 1 && super.canBeReplaced(state, context);
     }
 
     @Override
-    public BlockState getPlacementState(ItemPlacementContext ctx) {
-        BlockPos pos = ctx.getBlockPos();
-        BlockState existing = ctx.getWorld().getBlockState(pos);
-        if (existing.isOf(this)) {
-            if (!canReplace(existing, ctx)) {
+    public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        BlockPos pos = ctx.getClickedPos();
+        BlockState existing = ctx.getLevel().getBlockState(pos);
+        if (existing.is(this)) {
+            if (!canBeReplaced(existing, ctx)) {
                 return null;
             }
             return existing
-                    .with(LAYERS, Math.min(8, existing.get(LAYERS) + 1))
-                    .with(WATERLOGGED, existing.get(WATERLOGGED))
-                    .with(FACING, existing.get(FACING));
+                    .setValue(LAYERS, Math.min(8, existing.getValue(LAYERS) + 1));
         }
 
-        boolean waterlogged = ctx.getWorld().getFluidState(pos).getFluid() == Fluids.WATER;
-        Direction facing = resolveFacing(pos, ctx.getHitPos(), ctx.getSide());
+        boolean waterlogged = ctx.getLevel().getFluidState(pos).getType() == Fluids.WATER;
+        Direction facing = resolveFacing(pos, ctx.getClickLocation(), ctx.getClickedFace());
 
-        return this.getDefaultState()
-                .with(FACING, facing)
-                .with(WATERLOGGED, waterlogged);
+        return this.defaultBlockState()
+                .setValue(FACING, facing)
+                .setValue(WATERLOGGED, waterlogged);
     }
 
 
     @Override
     public FluidState getFluidState(BlockState state) {
-        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource() : super.getFluidState(state);
     }
 
     @Override
-    public BlockState rotate(BlockState state, BlockRotation rotation) {
-        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 
     @Override
-    public BlockState mirror(BlockState state, BlockMirror mirror) {
-        return state.rotate(mirror.getRotation(state.get(FACING)));
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
     @Override
-    public BlockState getStateForNeighborUpdate(BlockState state, Direction dir, BlockState neighborState,
-                                                WorldAccess world, BlockPos pos, BlockPos neighborPos) {
-        if (state.get(WATERLOGGED)) {
-            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+    public BlockState updateShape(BlockState state, LevelReader world, ScheduledTickAccess ticks,
+                                  BlockPos pos, Direction direction, BlockPos neighborPos,
+                                  BlockState neighborState, RandomSource random) {
+        if (state.getValue(WATERLOGGED)) {
+            ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(world));
         }
-        return super.getStateForNeighborUpdate(state, dir, neighborState, world, pos, neighborPos);
+        return state;
     }
 
-    private static Direction resolveFacing(BlockPos pos, Vec3d hit, Direction side) {
+    private static Direction resolveFacing(BlockPos pos, Vec3 hit, Direction side) {
         double fracX = hit.x - pos.getX();
         double fracZ = hit.z - pos.getZ();
 
@@ -160,5 +160,10 @@ public class VerticalSliceBlock extends Block implements Waterloggable {
             case WEST -> 3;
             default -> 0;
         };
+    }
+
+    @Override
+    protected boolean skipRendering(BlockState state, BlockState neighbor, Direction side) {
+        return StoneFaceCulling.hidden(state, neighbor, side);
     }
 }

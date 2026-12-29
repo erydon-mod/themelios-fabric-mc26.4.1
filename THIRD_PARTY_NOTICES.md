@@ -12,35 +12,35 @@ its original terms.
 - Licence: Apache License 2.0, with the upstream licence and accompanying
   component conditions retained in
   [licenses/gradle-wrapper/LICENSE](licenses/gradle-wrapper/LICENSE).
-- Launcher copyright notices, retained in the scripts: Copyright 2015-2021
+- Launcher copyright notices, retained in the scripts: Copyright 2015
   the original authors (`gradlew`); Copyright 2015 the original author or
   authors (`gradlew.bat`).
 - Wrapper entrypoint source copyright: Copyright 2007 the original author
   or authors.
 
-The checked-in wrapper JAR is byte-identical to the official Gradle 7.5 and
-7.5.1 wrapper JAR. Its SHA-256 is:
+The checked-in wrapper JAR is byte-identical to the official Gradle 9.6.1
+wrapper JAR. Its SHA-256 is:
 
 ```text
-91a239400bb638f36a1795d8fdf7939d532cdc7d794d1119b7261aac158b1e60
+497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7
 ```
 
 Provenance and licence sources:
 
 - [Official Gradle wrapper checksum reference](https://gradle.org/release-checksums/)
-- [Checksum-identical upstream wrapper JAR](https://github.com/gradle/gradle/blob/v7.5.1/gradle/wrapper/gradle-wrapper.jar)
-- [Corresponding wrapper entrypoint source](https://github.com/gradle/gradle/blob/v7.5.1/subprojects/wrapper/src/main/java/org/gradle/wrapper/GradleWrapperMain.java)
-- [Unmodified upstream licence file](https://github.com/gradle/gradle/blob/v7.5.1/LICENSE)
+- [Checksum-identical upstream wrapper JAR](https://github.com/gradle/gradle/blob/v9.6.1/gradle/wrapper/gradle-wrapper.jar)
+- [Corresponding wrapper entrypoint source](https://github.com/gradle/gradle/blob/v9.6.1/platforms/core-runtime/wrapper-main/src/main/java/org/gradle/wrapper/GradleWrapperMain.java)
+- [Unmodified upstream licence file](https://github.com/gradle/gradle/blob/v9.6.1/LICENSE)
 
 The local licence copy retains the complete upstream file, including its
 distribution-wide component conditions. Each component's terms apply to that
 component. Its SHA-256 is:
 
 ```text
-e5bfcf1132c8e12c3fce87d4dfbcb543cfb7202d8fa28ba85c07132e30836437
+bb36a3818cbf1f90a76585ab9e9661cccde459c97458c4bfd0939e4502353fd0
 ```
 
-`gradle/wrapper/gradle-wrapper.properties` selects Gradle 8.10 as the downloaded
+`gradle/wrapper/gradle-wrapper.properties` selects Gradle 9.9.0 as the downloaded
 build runtime. The wrapper JAR provenance above describes the checked-in
 launcher binary separately from that configured runtime. The wrapper JAR is
 unmodified, and the launcher scripts retain their upstream copyright and

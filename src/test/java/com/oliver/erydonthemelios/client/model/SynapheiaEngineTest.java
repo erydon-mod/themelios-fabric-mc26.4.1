@@ -1,13 +1,13 @@
 package com.oliver.erydonthemelios.client.model;
 
-import net.minecraft.resource.DirectoryResourcePack;
-import net.minecraft.resource.LifecycledResourceManagerImpl;
-import net.minecraft.resource.ResourcePackInfo;
-import net.minecraft.resource.ResourcePackSource;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -64,12 +64,12 @@ final class SynapheiaEngineTest {
     @Test
     void legacyAgedRulesAlsoIndexCanonicalBlocks() {
         List<Identifier> tiles = IntStream.range(0, 36)
-                .mapToObj(index -> Identifier.of("minecraft", "optifine/ctm/aganite/" + index))
+                .mapToObj(index -> Identifier.fromNamespaceAndPath("minecraft", "optifine/ctm/aganite/" + index))
                 .toList();
-        Identifier legacy = Identifier.of("themelios", "aganite_block_aged");
-        Identifier canonical = Identifier.of("themelios", "aganite_aged_block");
+        Identifier legacy = Identifier.fromNamespaceAndPath("themelios", "aganite_block_aged");
+        Identifier canonical = Identifier.fromNamespaceAndPath("themelios", "aganite_aged_block");
         SynapheiaManifest.Rule rule = new SynapheiaManifest.Rule(
-                Identifier.of("minecraft", "synapheia/themelios/aganite.properties"),
+                Identifier.fromNamespaceAndPath("minecraft", "synapheia/themelios/aganite.properties"),
                 "test", SynapheiaManifest.Method.REPEAT, tiles,
                 Set.of(Direction.values()), Set.of(legacy), Set.of(), true, 10,
                 SynapheiaManifest.OverlayLayer.CUTOUT);
@@ -111,7 +111,7 @@ final class SynapheiaEngineTest {
             Files.writeString(dir.resolve("bad.properties"), "\ufeffmethod=fixed\n");
             Files.writeString(dir.resolve("foreign.properties"), rule + "tiles=36-71\npriority=999\n");
         }
-        try (var manager = new LifecycledResourceManagerImpl(ResourceType.CLIENT_RESOURCES, List.of(
+        try (var manager = new MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of(
                 pack("native", base), pack("overrides", overrides)))) {
             var rules = SynapheiaManifest.load(manager).rules();
             assertEquals(1, rules.size());
@@ -123,16 +123,16 @@ final class SynapheiaEngineTest {
             assertEquals("minecraft:optifine/ctm/themelios/stone/source", selected.matchTiles().iterator().next().toString());
         }
         Files.writeString(base.resolve(path), "\ufeffmethod=fixed\n");
-        try (var manager = new LifecycledResourceManagerImpl(ResourceType.CLIENT_RESOURCES,
+        try (var manager = new MultiPackResourceManager(PackType.CLIENT_RESOURCES,
                 List.of(pack("native", base)))) {
             var error = assertThrows(IllegalStateException.class, () -> SynapheiaManifest.load(manager));
             assertTrue(error.getMessage().contains("minecraft:synapheia/themelios/stone/base.properties"));
         }
     }
 
-    private static DirectoryResourcePack pack(String id, Path path) {
-        var info = new ResourcePackInfo(id, Text.literal(id), ResourcePackSource.NONE, Optional.empty());
-        return new DirectoryResourcePack(info, path);
+    private static PathPackResources pack(String id, Path path) {
+        var info = new PackLocationInfo(id, Component.literal(id), PackSource.DEFAULT, Optional.empty());
+        return new PathPackResources(info, path);
     }
 
     @Test
@@ -166,7 +166,7 @@ final class SynapheiaEngineTest {
                 String relative = Path.of("src/main/resources/assets/minecraft")
                         .relativize(path).toString().replace('\\', '/');
                 SynapheiaManifest.Rule rule = SynapheiaManifest.parseRule(
-                        Identifier.of("minecraft", relative), "production-test", properties, blocks);
+                        Identifier.fromNamespaceAndPath("minecraft", relative), "production-test", properties, blocks);
                 if (rule.method() == SynapheiaManifest.Method.REPEAT) {
                     repeat++;
                 } else {

@@ -1,5 +1,5 @@
 // Static production loot plus an isolated, development-only real-server regression mod.
-def lootJavaVersion = minecraft_version.toString() == '1.20.1' ? 17 : 21
+def lootJavaVersion = 25
 
 sourceSets {
     gameTest {
@@ -7,10 +7,10 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
-loom.createRemapConfigurations(sourceSets.gameTest)
+
 dependencies {
     // Recent aggregate Fabric API releases exclude GameTest; keep it test-only.
-    modGameTestImplementation fabricApi.module('fabric-gametest-api-v1', fabric_api_version.toString())
+    gameTestImplementation "net.fabricmc.fabric-api:fabric-gametest-api-v1:4.0.57+d014d2f6ed"
 }
 loom {
     mods {

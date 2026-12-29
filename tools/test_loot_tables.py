@@ -22,20 +22,19 @@ class LootTableContracts(unittest.TestCase):
                 self.assertEqual(1, len(table["pools"]))
                 pool = table["pools"][0]
                 self.assertEqual(1, pool["rolls"])
-                self.assertEqual([{"condition": "minecraft:survives_explosion"}], pool["conditions"])
+                self.assertEqual({"type": "minecraft:survives_explosion"}, pool["condition"])
                 self.assertEqual(1, len(pool["entries"]))
                 entry = pool["entries"][0]
                 self.assertEqual("minecraft:item", entry["type"])
                 self.assertEqual("themelios:" + name, entry["name"])
                 rules = {}
-                for function in entry.get("functions", []):
-                    self.assertEqual("minecraft:set_count", function["function"])
-                    self.assertEqual(1, len(function["conditions"]))
-                    condition = function["conditions"][0]
-                    self.assertEqual("minecraft:block_state_property", condition["condition"])
-                    self.assertEqual("themelios:" + name, condition["block"])
-                    self.assertEqual(1, len(condition["properties"]))
-                    key, value = next(iter(condition["properties"].items()))
+                for function in entry.get("modifier", []):
+                    self.assertEqual("minecraft:set_count", function["type"])
+                    condition = function["condition"]
+                    self.assertEqual("minecraft:match_block", condition["type"])
+                    self.assertEqual("themelios:" + name, condition["blocks"])
+                    self.assertEqual(1, len(condition["state"]))
+                    key, value = next(iter(condition["state"].items()))
                     self.assertNotIn((key, value), rules)
                     rules[key, value] = function["count"]
                 if name.endswith(("_layer", "_layer_vertical", "_slice_horizontal", "_slice_vertical", "_post")):
@@ -62,7 +61,7 @@ class LootTableContracts(unittest.TestCase):
     def test_both_ports_select_their_actual_vanilla_resource_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for version, expected in (("1.20.1", "loot_tables"), ("1.21.1", "loot_table")):
+            for version, expected in (("1.20.1", "loot_tables"), ("1.21.1", "loot_table"), ("26.4.1", "loot_table")):
                 (root / "gradle.properties").write_text("minecraft_version=" + version, encoding="utf-8")
                 self.assertEqual(root / "src/main/resources/data/themelios" / expected / "blocks", loot.loot_directory(root))
             (root / "gradle.properties").write_text("minecraft_version=unknown", encoding="utf-8")

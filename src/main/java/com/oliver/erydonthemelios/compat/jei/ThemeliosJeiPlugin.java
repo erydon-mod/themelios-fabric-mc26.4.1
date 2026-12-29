@@ -8,18 +8,18 @@ import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.registration.IIngredientAliasRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
-import net.minecraft.block.Block;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
 /** Supplies shared search aliases and shape guidance through JEI's information pages. */
 @JeiPlugin
 public final class ThemeliosJeiPlugin implements IModPlugin {
-    private static final Identifier PLUGIN_UID = Identifier.of(ErydonThemelios.MOD_ID, "jei");
+    private static final Identifier PLUGIN_UID = Identifier.fromNamespaceAndPath(ErydonThemelios.MOD_ID, "jei");
 
     @Override
     public Identifier getPluginUid() {
@@ -42,10 +42,10 @@ public final class ThemeliosJeiPlugin implements IModPlugin {
         List<ItemStack> orderedStacks = ModBlocks.orderedBlocks().stream().map(ItemStack::new).toList();
         for (ThemeliosJeiInfo page : ThemeliosJeiInfo.values()) {
             List<ItemStack> stacks = orderedStacks.stream()
-                    .filter(stack -> page.matches(Registries.ITEM.getId(stack.getItem()).getPath()))
+                    .filter(stack -> page.matches(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()))
                     .toList();
             if (!stacks.isEmpty()) {
-                registration.addItemStackInfo(stacks, Text.translatable(page.translationKey()));
+                registration.addItemStackInfo(stacks, Component.translatable(page.translationKey()));
             }
         }
     }

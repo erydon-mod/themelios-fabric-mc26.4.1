@@ -19,7 +19,7 @@ class FabricDependencyTest {
         assertTrue(dependencies.has("fabric-api"));
         var requirement = VersionPredicate.parse(dependencies.get("fabric-api").getAsString());
         assertFalse(requirement.test(Version.parse("0.116.1+1.21.1")));
-        assertTrue(requirement.test(Version.parse("0.116.2+1.21.1")));
+        assertTrue(requirement.test(Version.parse("0.170.1+26.4.1")));
 
         var build = new Properties();
         try (var input = Files.newInputStream(Path.of("gradle.properties"))) {

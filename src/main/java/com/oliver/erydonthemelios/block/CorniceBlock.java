@@ -1,123 +1,125 @@
 package com.oliver.erydonthemelios.block;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.Waterloggable;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.state.property.EnumProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.BlockMirror;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.StringIdentifiable;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.WorldAccess;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.util.RandomSource;
 
 import java.util.EnumMap;
 import java.util.Map;
 
 /** A top-edge cornice that can hold one run or two perpendicular runs. */
 @SuppressWarnings("deprecation")
-public final class CorniceBlock extends Block implements Waterloggable {
+public final class CorniceBlock extends Block implements SimpleWaterloggedBlock {
     public static final EnumProperty<CorniceShape> SHAPE =
-            EnumProperty.of("shape", CorniceShape.class);
-    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
+            EnumProperty.create("shape", CorniceShape.class);
+    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
     private static final Map<Size, Map<CorniceShape, VoxelShape>> SHAPES = createShapes();
 
     private final Size size;
 
-    public CorniceBlock(Settings settings, Size size) {
-        super(settings.nonOpaque());
+    public CorniceBlock(Properties properties, Size size) {
+        super(properties.noOcclusion());
         this.size = size;
-        setDefaultState(stateManager.getDefaultState()
-                .with(SHAPE, CorniceShape.NORTH)
-                .with(WATERLOGGED, false));
+        registerDefaultState(stateDefinition.any()
+                .setValue(SHAPE, CorniceShape.NORTH)
+                .setValue(WATERLOGGED, false));
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(SHAPE, WATERLOGGED);
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos,
-                                      ShapeContext context) {
-        return SHAPES.get(size).get(state.get(SHAPE));
+    public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos,
+                                      CollisionContext context) {
+        return SHAPES.get(size).get(state.getValue(SHAPE));
     }
 
     @Override
-    public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos,
-                                        ShapeContext context) {
-        return getOutlineShape(state, world, pos, context);
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter world, BlockPos pos,
+                                        CollisionContext context) {
+        return getShape(state, world, pos, context);
     }
 
     @Override
-    public boolean canReplace(BlockState state, ItemPlacementContext context) {
-        if (!context.getStack().isOf(asItem())) {
+    public boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
+        if (!context.getItemInHand().is(asItem())) {
             return false;
         }
-        CorniceShape shape = state.get(SHAPE);
+        CorniceShape shape = state.getValue(SHAPE);
         return shape.isStraight() && shape.add(edgeFor(context, true)) != null;
     }
 
     @Override
-    public BlockState getPlacementState(ItemPlacementContext context) {
-        BlockState existing = context.getWorld().getBlockState(context.getBlockPos());
-        boolean waterlogged = context.getWorld().getFluidState(context.getBlockPos()).getFluid()
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState existing = context.getLevel().getBlockState(context.getClickedPos());
+        boolean waterlogged = context.getLevel().getFluidState(context.getClickedPos()).getType()
                 == Fluids.WATER;
 
-        if (!existing.isOf(this)) {
-            return getDefaultState()
-                    .with(SHAPE, CorniceShape.of(edgeFor(context, false)))
-                    .with(WATERLOGGED, waterlogged);
+        if (!existing.is(this)) {
+            return defaultBlockState()
+                    .setValue(SHAPE, CorniceShape.of(edgeFor(context, false)))
+                    .setValue(WATERLOGGED, waterlogged);
         }
 
-        CorniceShape combined = existing.get(SHAPE).add(edgeFor(context, true));
-        return combined == null ? null : existing.with(SHAPE, combined);
+        CorniceShape combined = existing.getValue(SHAPE).add(edgeFor(context, true));
+        return combined == null ? null : existing.setValue(SHAPE, combined);
     }
 
     @Override
     public FluidState getFluidState(BlockState state) {
-        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource() : super.getFluidState(state);
     }
 
     @Override
-    public BlockState getStateForNeighborUpdate(BlockState state, Direction direction,
-                                                BlockState neighborState, WorldAccess world,
-                                                BlockPos pos, BlockPos neighborPos) {
-        if (state.get(WATERLOGGED)) {
-            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+    public BlockState updateShape(BlockState state, LevelReader world, ScheduledTickAccess ticks,
+                                  BlockPos pos, Direction direction, BlockPos neighborPos,
+                                  BlockState neighborState, RandomSource random) {
+        if (state.getValue(WATERLOGGED)) {
+            ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(world));
         }
-        return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
+        return state;
     }
 
     @Override
-    public BlockState rotate(BlockState state, BlockRotation rotation) {
-        return state.with(SHAPE, state.get(SHAPE).rotate(rotation));
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(SHAPE, state.getValue(SHAPE).rotate(rotation));
     }
 
     @Override
-    public BlockState mirror(BlockState state, BlockMirror mirror) {
-        return state.with(SHAPE, state.get(SHAPE).mirror(mirror));
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.setValue(SHAPE, state.getValue(SHAPE).mirror(mirror));
     }
 
-    private static Direction edgeFor(ItemPlacementContext context, boolean replacingCornice) {
-        if (!replacingCornice && context.getSide().getAxis().isHorizontal()) {
-            return context.getSide().getOpposite();
+    private static Direction edgeFor(BlockPlaceContext context, boolean replacingCornice) {
+        if (!replacingCornice && context.getClickedFace().getAxis().isHorizontal()) {
+            return context.getClickedFace().getOpposite();
         }
 
-        BlockPos pos = context.getBlockPos();
-        Vec3d hit = context.getHitPos();
+        BlockPos pos = context.getClickedPos();
+        Vec3 hit = context.getClickLocation();
         double x = clamp(hit.x - pos.getX());
         double z = clamp(hit.z - pos.getZ());
         double closest = z;
@@ -144,7 +146,7 @@ public final class CorniceBlock extends Block implements Waterloggable {
         Map<Size, Map<CorniceShape, VoxelShape>> bySize = new EnumMap<>(Size.class);
         for (Size size : Size.values()) {
             Map<Direction, VoxelShape> runs = new EnumMap<>(Direction.class);
-            for (Direction direction : Direction.Type.HORIZONTAL) {
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
                 runs.put(direction, createRun(size.boxes, direction));
             }
 
@@ -152,9 +154,9 @@ public final class CorniceBlock extends Block implements Waterloggable {
             for (CorniceShape shape : CorniceShape.values()) {
                 VoxelShape result = runs.get(shape.first);
                 if (shape.second != null) {
-                    result = VoxelShapes.union(result, runs.get(shape.second));
+                    result = Shapes.or(result, runs.get(shape.second));
                 }
-                shapes.put(shape, result.simplify());
+                shapes.put(shape, result.optimize());
             }
             bySize.put(size, Map.copyOf(shapes));
         }
@@ -162,7 +164,7 @@ public final class CorniceBlock extends Block implements Waterloggable {
     }
 
     private static VoxelShape createRun(double[][] boxes, Direction direction) {
-        VoxelShape result = VoxelShapes.empty();
+        VoxelShape result = Shapes.empty();
         for (double[] box : boxes) {
             double minX = box[0];
             double minY = box[1];
@@ -171,17 +173,17 @@ public final class CorniceBlock extends Block implements Waterloggable {
             double maxY = box[4];
             double maxZ = box[5];
             VoxelShape part = switch (direction) {
-                case EAST -> createCuboidShape(16.0D - maxZ, minY, minX,
+                case EAST -> box(16.0D - maxZ, minY, minX,
                         16.0D - minZ, maxY, maxX);
-                case SOUTH -> createCuboidShape(16.0D - maxX, minY, 16.0D - maxZ,
+                case SOUTH -> box(16.0D - maxX, minY, 16.0D - maxZ,
                         16.0D - minX, maxY, 16.0D - minZ);
-                case WEST -> createCuboidShape(minZ, minY, 16.0D - maxX,
+                case WEST -> box(minZ, minY, 16.0D - maxX,
                         maxZ, maxY, 16.0D - minX);
-                default -> createCuboidShape(minX, minY, minZ, maxX, maxY, maxZ);
+                default -> box(minX, minY, minZ, maxX, maxY, maxZ);
             };
-            result = VoxelShapes.union(result, part);
+            result = Shapes.or(result, part);
         }
-        return result.simplify();
+        return result.optimize();
     }
 
     public enum Size {
@@ -203,7 +205,7 @@ public final class CorniceBlock extends Block implements Waterloggable {
         }
     }
 
-    public enum CorniceShape implements StringIdentifiable {
+    public enum CorniceShape implements StringRepresentable {
         NORTH("north", Direction.NORTH, null),
         EAST("east", Direction.EAST, null),
         SOUTH("south", Direction.SOUTH, null),
@@ -234,12 +236,12 @@ public final class CorniceBlock extends Block implements Waterloggable {
             return of(first, direction);
         }
 
-        CorniceShape rotate(BlockRotation rotation) {
+        CorniceShape rotate(Rotation rotation) {
             return of(rotation.rotate(first), second == null ? null : rotation.rotate(second));
         }
 
-        CorniceShape mirror(BlockMirror mirror) {
-            return of(mirror.apply(first), second == null ? null : mirror.apply(second));
+        CorniceShape mirror(Mirror mirror) {
+            return of(mirror.mirror(first), second == null ? null : mirror.mirror(second));
         }
 
         static CorniceShape of(Direction direction) {
@@ -277,7 +279,7 @@ public final class CorniceBlock extends Block implements Waterloggable {
         }
 
         @Override
-        public String asString() {
+        public String getSerializedName() {
             return name;
         }
     }

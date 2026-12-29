@@ -1,14 +1,14 @@
 package com.oliver.erydonthemelios.client.config;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 /** One filtered texture, sampled only while a settings page is visible. */
 final class PortoriumLogo {
-    private static final Identifier TEXTURE = Identifier.of("themelios", "textures/gui/themelios-logo-gui.png");
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("themelios", "textures/gui/themelios-logo-gui.png");
     private static final int FRAME_WIDTH = 256;
     private static final int FRAME_HEIGHT = 89;
     private static final int COLUMNS = 8;
@@ -34,16 +34,9 @@ final class PortoriumLogo {
         return Math.floorMod(milliseconds / 50L, FRAME_COUNT);
     }
 
-    static void draw(DrawContext context, int centerX, int panelTop) {
-        int frame = frameAt(Util.getMeasuringTimeMs());
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        try {
-            context.drawTexture(TEXTURE, centerX - WIDTH / 2, panelTop + TOP, WIDTH, HEIGHT,
-                    (float) (frame % COLUMNS * FRAME_WIDTH), (float) (frame / COLUMNS * FRAME_HEIGHT),
-                    FRAME_WIDTH, FRAME_HEIGHT, COLUMNS * FRAME_WIDTH, SHEET_HEIGHT);
-        } finally {
-            RenderSystem.disableBlend();
-        }
+    static void draw(GuiGraphicsExtractor context, int centerX, int panelTop) {
+        int frame = frameAt(Util.getMillis());
+        context.blit(GuiPipeline.TEXTURED, TEXTURE, centerX - WIDTH / 2, panelTop + TOP, (float) (frame % COLUMNS * FRAME_WIDTH), (float) (frame / COLUMNS * FRAME_HEIGHT),
+                    WIDTH, HEIGHT, FRAME_WIDTH, FRAME_HEIGHT, COLUMNS * FRAME_WIDTH, SHEET_HEIGHT);
     }
 }

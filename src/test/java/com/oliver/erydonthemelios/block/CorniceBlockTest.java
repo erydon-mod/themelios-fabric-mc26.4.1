@@ -1,7 +1,7 @@
 package com.oliver.erydonthemelios.block;
 
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.math.Direction;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -24,18 +24,18 @@ final class CorniceBlockTest {
     @Test
     void rotatesStraightAndCornerShapes() {
         assertEquals(CorniceBlock.CorniceShape.EAST,
-                CorniceBlock.CorniceShape.NORTH.rotate(BlockRotation.CLOCKWISE_90));
+                CorniceBlock.CorniceShape.NORTH.rotate(Rotation.CLOCKWISE_90));
         assertEquals(CorniceBlock.CorniceShape.EAST_SOUTH,
-                CorniceBlock.CorniceShape.NORTH_EAST.rotate(BlockRotation.CLOCKWISE_90));
+                CorniceBlock.CorniceShape.NORTH_EAST.rotate(Rotation.CLOCKWISE_90));
         assertEquals(CorniceBlock.CorniceShape.SOUTH_WEST,
-                CorniceBlock.CorniceShape.NORTH_EAST.rotate(BlockRotation.CLOCKWISE_180));
+                CorniceBlock.CorniceShape.NORTH_EAST.rotate(Rotation.CLOCKWISE_180));
     }
 
     @Test
     void exposesEightDistinctBlockstateNames() {
         assertEquals(8, CorniceBlock.CorniceShape.values().length);
         assertEquals(8, Arrays.stream(CorniceBlock.CorniceShape.values())
-                .map(CorniceBlock.CorniceShape::asString)
+                .map(CorniceBlock.CorniceShape::getSerializedName)
                 .distinct()
                 .count());
     }

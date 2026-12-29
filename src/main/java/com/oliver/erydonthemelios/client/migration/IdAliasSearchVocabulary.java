@@ -2,10 +2,10 @@ package com.oliver.erydonthemelios.client.migration;
 
 import com.oliver.erydonthemelios.ErydonThemelios;
 import com.oliver.erydonthemelios.migration.ThemeliosIdMigration;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Language;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.locale.Language;
 
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
@@ -25,7 +25,7 @@ public final class IdAliasSearchVocabulary {
     }
 
     public static List<String> terms(ItemStack stack) {
-        return terms(Registries.ITEM.getId(stack.getItem()));
+        return terms(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
 
     public static List<String> terms(Identifier canonicalId) {
@@ -139,7 +139,7 @@ public final class IdAliasSearchVocabulary {
 
         private List<String> resolve(Language language) {
             LinkedHashSet<String> terms = new LinkedHashSet<>(english);
-            for (String term : language.get(key, "").split("\\|")) {
+            for (String term : language.getOrDefault(key, "").split("\\|")) {
                 if (!term.isBlank()) terms.add(term.strip());
             }
             return List.copyOf(terms);

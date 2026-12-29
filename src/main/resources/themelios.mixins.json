@@ -2,11 +2,12 @@
   "required": false,
   "package": "com.oliver.erydonthemelios.mixin",
   "plugin": "com.oliver.erydonthemelios.mixin.ThemeliosMixinPlugin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "mixins": [
     "compat.rei.ReiTagNodesMixin"
   ],
   "client": [
+    "client.CuboidModelAccessor",
     "client.StoneFinishResourceManagerMixin",
     "client.compat.continuity.SynapheiaOwnershipMixin",
     "client.compat.axiom.BlockListEntryMixin",

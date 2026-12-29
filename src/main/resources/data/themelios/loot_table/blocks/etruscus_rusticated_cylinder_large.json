@@ -9,11 +9,9 @@
           "name": "themelios:etruscus_rusticated_cylinder_large"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ]
 }

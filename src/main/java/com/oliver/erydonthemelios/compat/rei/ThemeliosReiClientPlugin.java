@@ -8,13 +8,13 @@ import me.shedaniel.rei.api.client.registry.entry.EntryRegistry;
 import me.shedaniel.rei.api.client.subsets.SubsetsRegistry;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.util.EntryStacks;
-import net.minecraft.block.Block;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
@@ -25,7 +25,7 @@ public final class ThemeliosReiClientPlugin implements REIClientPlugin {
     public void registerEntries(EntryRegistry registry) {
         registry.removeEntryIf(entry -> entry.getValue() instanceof ItemStack stack
                 && stack.getItem() instanceof BlockItem
-                && ErydonThemelios.MOD_ID.equals(Registries.ITEM.getId(stack.getItem()).getNamespace()));
+                && ErydonThemelios.MOD_ID.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace()));
         registry.addEntries(Catalogue.ITEMS.stream()
                 .<EntryStack<?>>map(EntryStacks::of)
                 .toList());
@@ -36,7 +36,7 @@ public final class ThemeliosReiClientPlugin implements REIClientPlugin {
         for (ThemeliosReiGroup group : ThemeliosReiGroup.values()) {
             List<EntryStack<?>> entries = entries(group);
             if (entries.size() > 1) {
-                registry.group(Identifier.of(ErydonThemelios.MOD_ID, "rei_group_" + group.id()), Text.translatable(group.translationKey()), entries);
+                registry.group(Identifier.fromNamespaceAndPath(ErydonThemelios.MOD_ID, "rei_group_" + group.id()), Component.translatable(group.translationKey()), entries);
             }
         }
     }
@@ -53,7 +53,7 @@ public final class ThemeliosReiClientPlugin implements REIClientPlugin {
 
     private static List<EntryStack<?>> entries(ThemeliosReiGroup group) {
         return Catalogue.ITEMS.stream()
-                .filter(item -> group.matches(Registries.ITEM.getId(item).getPath()))
+                .filter(item -> group.matches(BuiltInRegistries.ITEM.getKey(item).getPath()))
                 .<EntryStack<?>>map(EntryStacks::of)
                 .toList();
     }

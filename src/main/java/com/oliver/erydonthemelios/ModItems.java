@@ -1,25 +1,30 @@
 package com.oliver.erydonthemelios;
 
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import net.minecraft.resources.Identifier;
 
-import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 
 public final class ModItems {
+    private static final ResourceKey<Item> EMBLEM_KEY = ResourceKey.create(Registries.ITEM,
+            Identifier.fromNamespaceAndPath(ErydonThemelios.MOD_ID, "emblem"));
     public static final Item EMBLEM = Registry.register(
-            Registries.ITEM,
-            Identifier.of(ErydonThemelios.MOD_ID, "emblem"),
-            new Item(new Item.Settings()) {
+            BuiltInRegistries.ITEM,
+            EMBLEM_KEY,
+            new Item(new Item.Properties().setId(EMBLEM_KEY)) {
                 @Override
-                public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
+                public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag type) {
                     if (!type.isCreative()) {
-                        tooltip.add(Text.translatable("tooltip.themelios.emblem").formatted(Formatting.GRAY));
+                        tooltip.accept(Component.translatable("tooltip.themelios.emblem").withStyle(ChatFormatting.GRAY));
                     }
                 }
             }

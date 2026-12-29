@@ -20,7 +20,7 @@ import sync_languages
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = REPO_ROOT / "src" / "main" / "resources"
-TAG_KINDS = ("block", "item") if "minecraft_version=1.21." in (REPO_ROOT / "gradle.properties").read_text() else ("blocks", "items")
+TAG_KINDS = ("block", "item") if "minecraft_version=26.4.1" in (REPO_ROOT / "gradle.properties").read_text() else ("blocks", "items")
 JAVA_ROOT = (
     REPO_ROOT
     / "src"

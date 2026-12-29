@@ -21,7 +21,7 @@ def loot_directory(root: Path) -> Path:
     properties = dict(line.split("=", 1) for line in (root / "gradle.properties").read_text(
         encoding="utf-8-sig").splitlines() if "=" in line and not line.lstrip().startswith("#"))
     version = properties["minecraft_version"].strip()
-    if version not in {"1.20.1", "1.21.1"}:
+    if version not in {"1.20.1", "1.21.1", "26.4.1"}:
         raise ValueError(f"Review the loot directory for Minecraft {version} before generating")
     folder = "loot_tables" if version == "1.20.1" else "loot_table"
     return root / "src/main/resources/data/themelios" / folder / "blocks"
@@ -48,9 +48,9 @@ def shape(block_id: str) -> str:
 
 def count_function(block_id: str, property_name: str, value: str, count: int) -> dict:
     return {
-        "function": "minecraft:set_count", "count": count,
-        "conditions": [{"condition": "minecraft:block_state_property",
-                        "block": "themelios:" + block_id, "properties": {property_name: value}}],
+        "type": "minecraft:set_count", "count": count,
+        "condition": {"type": "minecraft:match_block",
+                        "blocks": "themelios:" + block_id, "state": {property_name: value}},
     }
 
 
@@ -65,10 +65,10 @@ def loot_table(block_id: str) -> dict:
         functions = [count_function(block_id, "shape", corner, 2) for corner in CORNERS]
     entry = {"type": "minecraft:item", "name": "themelios:" + block_id}
     if functions:
-        entry["functions"] = functions
+        entry["modifier"] = functions
     return {"type": "minecraft:block", "pools": [{
         "rolls": 1, "entries": [entry],
-        "conditions": [{"condition": "minecraft:survives_explosion"}],
+        "condition": {"type": "minecraft:survives_explosion"},
     }]}
 
 

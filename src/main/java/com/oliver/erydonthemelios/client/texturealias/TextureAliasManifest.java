@@ -3,10 +3,10 @@ package com.oliver.erydonthemelios.client.texturealias;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,9 +38,9 @@ final class TextureAliasManifest {
         this.fileHashes = Collections.unmodifiableMap(new LinkedHashMap<>(fileHashes));
     }
 
-    static TextureAliasManifest load(ResourcePack pack, String namespace) throws IOException {
-        Identifier manifestId = Identifier.of(namespace, MANIFEST_PATH);
-        InputSupplier<InputStream> supplier = pack.open(ResourceType.CLIENT_RESOURCES, manifestId);
+    static TextureAliasManifest load(PackResources pack, String namespace) throws IOException {
+        Identifier manifestId = Identifier.fromNamespaceAndPath(namespace, MANIFEST_PATH);
+        IoSupplier<InputStream> supplier = pack.getResource(PackType.CLIENT_RESOURCES, manifestId);
         if (supplier == null) {
             return null;
         }
@@ -157,7 +157,7 @@ final class TextureAliasManifest {
             throw new IOException("Invalid " + label + " path in " + manifestId + ": " + path);
         }
         try {
-            Identifier.of(namespace, path);
+            Identifier.fromNamespaceAndPath(namespace, path);
         } catch (RuntimeException exception) {
             throw new IOException("Invalid " + label + " path in " + manifestId + ": " + path, exception);
         }

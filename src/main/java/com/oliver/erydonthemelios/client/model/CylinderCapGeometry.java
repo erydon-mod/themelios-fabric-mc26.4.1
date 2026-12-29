@@ -1,12 +1,17 @@
 package com.oliver.erydonthemelios.client.model;
 
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.render.model.BasicBakedModel;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.dispatch.SingleVariant;
+import net.minecraft.client.resources.model.SimpleModelWrapper;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.model.geom.builders.UVPair;
+import org.joml.Vector3f;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -22,14 +27,16 @@ final class CylinderCapGeometry {
 
     private CylinderCapGeometry() { }
 
-    static BakedModel repair(Identifier id, BakedModel model) {
-        if (!isCylinder(id) || model == null || model.getClass() != BasicBakedModel.class) return model;
-        Random random = Random.create(0);
-        List<BakedQuad> sides = model.getQuads(null, null, random);
+    static BlockStateModel repair(Identifier id, BlockStateModel model) {
+        if (!isCylinder(id) || !(model instanceof SingleVariant)) return model;
+        var parts = new ArrayList<BlockStateModelPart>();
+        model.collectParts(RandomSource.create(0), parts);
+        if (parts.size() != 1 || !(parts.getFirst() instanceof SimpleModelWrapper part)) return model;
+        List<BakedQuad> sides = part.getQuads(null);
         if (sides.size() != 32) return model;
-        Sprite sprite = sides.get(0).getSprite();
-        var up = model.getQuads(null, Direction.UP, random);
-        var down = model.getQuads(null, Direction.DOWN, random);
+        TextureAtlasSprite sprite = sides.get(0).materialInfo().sprite();
+        var up = part.getQuads(Direction.UP);
+        var down = part.getQuads(Direction.DOWN);
         var top = strips(up, Direction.UP, sprite);
         var bottom = strips(down, Direction.DOWN, sprite);
         List<Point> ring = ring(top);
@@ -44,13 +51,14 @@ final class CylinderCapGeometry {
             if (face.getAxis() == Direction.Axis.Y) {
                 faces.put(face, cap(face == Direction.UP ? up.get(0) : down.get(0), face, ring));
             } else {
-                if (!model.getQuads(null, face, random).isEmpty()) return model;
+                if (!part.getQuads(face).isEmpty()) return model;
                 faces.put(face, List.of());
             }
         }
-        return new BasicBakedModel(wall, faces,
-                model.useAmbientOcclusion(), model.hasDepth(), model.isSideLit(),
-                model.getParticleSprite(), model.getTransformation(), model.getOverrides());
+        var builder = new QuadCollection.Builder();
+        wall.forEach(builder::addUnculledFace);
+        faces.forEach((face, quads) -> quads.forEach(quad -> builder.addCulledFace(face, quad)));
+        return new SingleVariant(new SimpleModelWrapper(builder.build(), part.useAmbientOcclusion(), model.particleMaterial()));
     }
 
     static boolean isCylinder(Identifier id) {
@@ -61,29 +69,24 @@ final class CylinderCapGeometry {
                 || ("erydon".equals(id.getNamespace()) && path.startsWith("block/cylinder/")));
     }
 
-    private static boolean compatible(BakedQuad quad, Sprite sprite) {
-        int[] data = quad.getVertexData();
-        if (sprite == null || quad.getSprite() != sprite || data.length != 32
-                || quad.getColorIndex() != -1 || !quad.hasShade()) return false;
-        for (int i = 0; i < 32; i += 8) {
-            if (data[i + 3] != -1 || data[i + 6] != 0) return false;
-        }
-        return true;
+    private static boolean compatible(BakedQuad quad, TextureAtlasSprite sprite) {
+        var material = quad.materialInfo();
+        return material.sprite() == sprite && !material.isTinted()
+                && material.shadeDirectionOverride() == null && material.lightEmission() == 0;
     }
 
-    private static List<List<Point>> strips(List<BakedQuad> source, Direction face, Sprite sprite) {
+    private static List<List<Point>> strips(List<BakedQuad> source, Direction face, TextureAtlasSprite sprite) {
         if (source.size() != 8) return List.of();
         List<List<Point>> polygons = new ArrayList<>();
         float height = face == Direction.UP ? 1.0F : 0.0F;
         for (BakedQuad quad : source) {
-            if (quad.getFace() != face || !compatible(quad, sprite)) return List.of();
-            int[] data = quad.getVertexData();
+            if (quad.direction() != face || !compatible(quad, sprite)) return List.of();
             List<Point> polygon = new ArrayList<>();
-            for (int offset = 0; offset < 32; offset += 8) {
-                float y = Float.intBitsToFloat(data[offset + 1]);
+            for (int i = 0; i < 4; i++) {
+                float y = quad.position(i).y();
                 if (!Float.isFinite(y) || Math.abs(y - height) > CORNER_EPSILON) return List.of();
-                polygon.add(new Point(Float.intBitsToFloat(data[offset]),
-                        Float.intBitsToFloat(data[offset + 2])));
+                polygon.add(new Point(quad.position(i).x(),
+                        quad.position(i).z()));
             }
             polygons.add(polygon);
         }
@@ -117,30 +120,29 @@ final class CylinderCapGeometry {
         return true;
     }
 
-    private static List<BakedQuad> weld(List<BakedQuad> source, List<Point> ring, Sprite sprite) {
+    private static List<BakedQuad> weld(List<BakedQuad> source, List<Point> ring, TextureAtlasSprite sprite) {
         var result = new ArrayList<BakedQuad>(16);
         var spans = new HashSet<Integer>();
         for (var quad : source) {
-            if (!compatible(quad, sprite) || quad.getFace().getAxis() == Direction.Axis.Y) return List.of();
-            int[] data = quad.getVertexData().clone();
+            if (!compatible(quad, sprite) || quad.direction().getAxis() == Direction.Axis.Y) return List.of();
+            var positions = new Vector3f[4];
             int low = 0, high = 0;
-            for (int offset = 0; offset < 32; offset += 8) {
-                int index = corner(new Point(Float.intBitsToFloat(data[offset]),
-                        Float.intBitsToFloat(data[offset + 2])), ring);
+            for (int i = 0; i < 4; i++) {
+                int index = corner(new Point(quad.position(i).x(),
+                        quad.position(i).z()), ring);
                 if (index < 0) return List.of();
-                float y = Float.intBitsToFloat(data[offset + 1]);
+                float y = quad.position(i).y();
                 if (Math.abs(y) < CORNER_EPSILON) low |= 1 << index;
                 else if (Math.abs(y - 1) < CORNER_EPSILON) high |= 1 << index;
                 else return List.of();
-                data[offset] = Float.floatToRawIntBits(ring.get(index).x);
-                data[offset + 1] = Float.floatToRawIntBits(y < 0.5F ? 0 : 1);
-                data[offset + 2] = Float.floatToRawIntBits(ring.get(index).z);
+                positions[i] = new Vector3f(ring.get(index).x, y < 0.5F ? 0 : 1, ring.get(index).z);
             }
             if (low != high || Integer.bitCount(low) != 2 || !spans.add(low)) return List.of();
             int gap = 31 - Integer.numberOfLeadingZeros(low) - Integer.numberOfTrailingZeros(low);
             if (gap == 7 || gap == 9) continue; // A chord inside the solid.
             if (gap != 1 && gap != 15) return List.of();
-            result.add(new BakedQuad(data, quad.getColorIndex(), quad.getFace(), sprite, quad.hasShade()));
+            result.add(new BakedQuad(positions[0], positions[1], positions[2], positions[3],
+                    quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(), quad.materialInfo()));
         }
         return List.copyOf(result);
     }
@@ -148,22 +150,17 @@ final class CylinderCapGeometry {
     private static List<BakedQuad> cap(BakedQuad first, Direction face, List<Point> ring) {
         float height = face == Direction.UP ? 1.0F : 0.0F;
         List<BakedQuad> result = new ArrayList<>(8);
-        Sprite sprite = first.getSprite();
+        TextureAtlasSprite sprite = first.materialInfo().sprite();
         for (List<Point> cap : fan(ring, face == Direction.UP)) {
-            int[] data = first.getVertexData().clone();
-            for (int vertex = 0; vertex < 4; vertex++) {
-                Point point = cap.get(vertex);
-                int offset = vertex * 8;
-                data[offset] = Float.floatToRawIntBits(point.x());
-                data[offset + 1] = Float.floatToRawIntBits(height);
-                data[offset + 2] = Float.floatToRawIntBits(point.z());
-                // One block-space projection for the entire cap; never shrink each patch.
-                data[offset + 4] = Float.floatToRawIntBits(sprite.getMinU()
-                        + point.x() * (sprite.getMaxU() - sprite.getMinU()));
-                data[offset + 5] = Float.floatToRawIntBits(sprite.getMinV()
-                        + (face == Direction.UP ? point.z() : 1.0F - point.z()) * (sprite.getMaxV() - sprite.getMinV()));
+            var positions = new Vector3f[4];
+            long[] uv = new long[4];
+            for (int i = 0; i < 4; i++) {
+                Point point = cap.get(i);
+                positions[i] = new Vector3f(point.x(), height, point.z());
+                uv[i] = UVPair.pack(sprite.getU(point.x()), sprite.getV(face == Direction.UP ? point.z() : 1 - point.z()));
             }
-            result.add(new BakedQuad(data, first.getColorIndex(), face, sprite, first.hasShade()));
+            result.add(new BakedQuad(positions[0], positions[1], positions[2], positions[3],
+                    uv[0], uv[1], uv[2], uv[3], face, first.materialInfo()));
         }
         return List.copyOf(result);
     }

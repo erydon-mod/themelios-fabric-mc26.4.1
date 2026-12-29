@@ -4,10 +4,10 @@ import com.oliver.erydonthemelios.ErydonThemelios;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelModifier;
 import net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.util.ModelIdentifier;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.Identifier;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,20 +16,16 @@ import java.util.concurrent.Executor;
 
 public final class SynapheiaModelLoadingPlugin
         implements PreparableModelLoadingPlugin<SynapheiaManifest.Prepared> {
-    private static final Identifier CTM_PHASE = Identifier.of(ErydonThemelios.MOD_ID, "synapheia_ctm");
+    private static final Identifier CTM_PHASE = Identifier.fromNamespaceAndPath(ErydonThemelios.MOD_ID, "synapheia_ctm");
 
-    public static void register() {
-        PreparableModelLoadingPlugin.register(SynapheiaModelLoadingPlugin::load,
-                new SynapheiaModelLoadingPlugin());
+    public static boolean ownsCtmModel(Identifier block) {
+        return block != null && ErydonThemelios.MOD_ID.equals(block.getNamespace())
+                && !SynapheiaService.current().rulesFor(block).isEmpty();
     }
 
-    /** Only placed Themelios models with active rules belong to Synapheia. */
-    public static boolean ownsCtmModel(ModelIdentifier modelId) {
-        if (modelId == null || "inventory".equals(modelId.getVariant())
-                || !ErydonThemelios.MOD_ID.equals(modelId.id().getNamespace())) {
-            return false;
-        }
-        return !SynapheiaService.current().rulesFor(modelId.id()).isEmpty();
+    public static void register() {
+        PreparableModelLoadingPlugin.register((state, executor) -> load(state.resourceManager(), executor),
+                new SynapheiaModelLoadingPlugin());
     }
 
     public static CompletableFuture<SynapheiaManifest.Prepared> load(ResourceManager manager, Executor executor) {
@@ -56,30 +52,23 @@ public final class SynapheiaModelLoadingPlugin
     }
 
     @Override
-    public void onInitializeModelLoader(SynapheiaManifest.Prepared prepared,
-                                        ModelLoadingPlugin.Context pluginContext) {
-        SynapheiaService.Snapshot snapshot = SynapheiaService.publish(prepared);
+    public void initialize(SynapheiaManifest.Prepared prepared, ModelLoadingPlugin.Context context) {
+        var snapshot = SynapheiaService.publish(prepared);
         var meshes = new StoneMeshModel.Loader();
-        pluginContext.modifyModelAfterBake().register(CTM_PHASE, (model, context) -> {
-            model = CylinderCapGeometry.repair(context.resourceId() != null
-                    ? context.resourceId() : context.topLevelId() == null ? null : context.topLevelId().id(), model);
-            ModelIdentifier id = context.topLevelId();
-            if (id != null) model = meshes.apply(id.id(), model, "inventory".equals(id.getVariant()));
-            return wrapModel(id, model, snapshot);
+        context.modifyBlockModelAfterBake().register(CTM_PHASE, (model, bake) -> {
+            var state = bake.state();
+            var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+            if (!ErydonThemelios.MOD_ID.equals(id.getNamespace())) return model;
+            var geometry = meshes.apply(id, state, model);
+            return snapshot.rulesFor(id).isEmpty() ? geometry
+                    : new SynapheiaRepeatBakedModel(geometry, id, snapshot);
         });
-    }
-
-    static BakedModel wrapModel(ModelIdentifier modelId, BakedModel model, SynapheiaService.Snapshot snapshot) {
-        if (model == null || modelId == null || !ErydonThemelios.MOD_ID.equals(modelId.id().getNamespace())) {
-            return model;
-        }
-        Identifier blockId = modelId.id();
-        if ("inventory".equals(modelId.getVariant())) {
-            var groutRule = snapshot.groutRuleFor(blockId);
-            return groutRule == null ? model : new SynapheiaGroutPreviewModel(model, groutRule);
-        }
-        return snapshot.rulesFor(blockId).isEmpty() ? model
-                : new SynapheiaRepeatBakedModel(model, modelId, blockId, snapshot);
+        context.modifyItemModelAfterBake().register(CTM_PHASE, (model, bake) -> {
+            var id = bake.itemId();
+            if (!ErydonThemelios.MOD_ID.equals(id.getNamespace())) return model;
+            return SynapheiaGroutPreviewModel.apply(model, id, snapshot.groutRuleFor(id),
+                    bake.bakingContext().blockModelBaker().materials());
+        });
     }
 
     private static Map<String, Object> fields(Object... entries) {

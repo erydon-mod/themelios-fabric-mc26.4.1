@@ -1,10 +1,10 @@
 package com.oliver.erydonthemelios.client.model;
 
 import com.oliver.erydonthemelios.ErydonThemelios;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.Direction;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -38,7 +38,7 @@ final class SynapheiaManifest {
 
     static Prepared load(ResourceManager manager) {
         // Select the top resource per ID before parsing. Never open another engine's rules.
-        var resources = new ArrayList<>(manager.findResources(ROOT, SynapheiaManifest::isRule).entrySet());
+        var resources = new ArrayList<>(manager.listResources(ROOT, SynapheiaManifest::isRule).entrySet());
         resources.sort(Map.Entry.comparingByKey(Comparator.comparing(Identifier::getPath)));
         List<Rule> rules = new ArrayList<>(resources.size());
         Set<String> sourcePacks = new LinkedHashSet<>();
@@ -54,7 +54,7 @@ final class SynapheiaManifest {
                 continue;
             }
 
-            Rule rule = parseRule(resourceId, resource.getPackId(), properties, blocks);
+            Rule rule = parseRule(resourceId, resource.sourcePackId(), properties, blocks);
             rules.add(rule);
             sourcePacks.add(rule.sourcePack());
             if (SynapheiaMetrics.enabled()) {
@@ -157,7 +157,7 @@ final class SynapheiaManifest {
     }
 
     private static byte[] read(Identifier id, Resource resource) {
-        try (var input = resource.getInputStream()) {
+        try (var input = resource.open()) {
             return input.readAllBytes();
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to read CTM rule " + id + ".", exception);

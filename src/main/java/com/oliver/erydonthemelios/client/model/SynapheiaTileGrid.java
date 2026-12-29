@@ -1,6 +1,6 @@
 package com.oliver.erydonthemelios.client.model;
 
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
 
 /** Shared world-aligned 6x6 repeat-tile selection. */
 final class SynapheiaTileGrid {

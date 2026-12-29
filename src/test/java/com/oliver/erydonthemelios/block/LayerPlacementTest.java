@@ -1,6 +1,6 @@
 package com.oliver.erydonthemelios.block;
 
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumSet;
@@ -28,7 +28,7 @@ final class LayerPlacementTest {
 
     @Test
     void horizontalSlicesGrowFromFrontAndExposedTopForEveryFacingAndAnchor() {
-        for (Direction facing : Direction.Type.HORIZONTAL) {
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
             assertMergeFaces(LayerPlacement.horizontalSliceFaces(facing, false),
                     Set.of(facing.getOpposite(), Direction.UP));
             assertMergeFaces(LayerPlacement.horizontalSliceFaces(facing, true),

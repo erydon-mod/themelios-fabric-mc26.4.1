@@ -1,10 +1,11 @@
 package com.oliver.erydonthemelios.migration;
 
 import com.oliver.erydonthemelios.ErydonThemelios;
-import net.minecraft.block.Block;
-import net.minecraft.item.Item;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.fabricmc.fabric.api.event.registry.FabricRegistry;
+import net.minecraft.world.item.Item;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -119,11 +120,11 @@ public final class ThemeliosIdMigration {
 
         for (Entry entry : MANIFEST.entries()) {
             requireCanonicalRegistration(entry);
-            if (Registries.BLOCK.containsId(entry.oldId()) || Registries.ITEM.containsId(entry.oldId())) {
+            if (BuiltInRegistries.BLOCK.containsKey(entry.oldId()) || BuiltInRegistries.ITEM.containsKey(entry.oldId())) {
                 throw new IllegalStateException("Old ID is registered instead of aliased: " + entry.oldId());
             }
-            Registries.BLOCK.addAlias(entry.oldId(), entry.canonicalId());
-            Registries.ITEM.addAlias(entry.oldId(), entry.canonicalId());
+            ((FabricRegistry) BuiltInRegistries.BLOCK).addAlias(entry.oldId(), entry.canonicalId());
+            ((FabricRegistry) BuiltInRegistries.ITEM).addAlias(entry.oldId(), entry.canonicalId());
         }
         aliasesRegistered = true;
         verifyLiveRegistry();
@@ -134,22 +135,22 @@ public final class ThemeliosIdMigration {
 
     public static void verifyLiveRegistry() {
         for (Entry entry : MANIFEST.entries()) {
-            Block canonicalBlock = Registries.BLOCK.get(entry.canonicalId());
-            Item canonicalItem = Registries.ITEM.get(entry.canonicalId());
-            if (Registries.BLOCK.get(entry.oldId()) != canonicalBlock) {
+            Block canonicalBlock = BuiltInRegistries.BLOCK.getValue(entry.canonicalId());
+            Item canonicalItem = BuiltInRegistries.ITEM.getValue(entry.canonicalId());
+            if (BuiltInRegistries.BLOCK.getValue(entry.oldId()) != canonicalBlock) {
                 throw new IllegalStateException("Block alias did not resolve: " + entry.oldId());
             }
-            if (Registries.ITEM.get(entry.oldId()) != canonicalItem) {
+            if (BuiltInRegistries.ITEM.getValue(entry.oldId()) != canonicalItem) {
                 throw new IllegalStateException("Item alias did not resolve: " + entry.oldId());
             }
-            if (!entry.canonicalId().equals(Registries.BLOCK.getId(canonicalBlock))) {
+            if (!entry.canonicalId().equals(BuiltInRegistries.BLOCK.getKey(canonicalBlock))) {
                 throw new IllegalStateException("Block alias replaced canonical ID: " + entry.canonicalId());
             }
-            if (!entry.canonicalId().equals(Registries.ITEM.getId(canonicalItem))) {
+            if (!entry.canonicalId().equals(BuiltInRegistries.ITEM.getKey(canonicalItem))) {
                 throw new IllegalStateException("Item alias replaced canonical ID: " + entry.canonicalId());
             }
-            if (Registries.BLOCK.getIds().contains(entry.oldId())
-                    || Registries.ITEM.getIds().contains(entry.oldId())) {
+            if (BuiltInRegistries.BLOCK.keySet().contains(entry.oldId())
+                    || BuiltInRegistries.ITEM.keySet().contains(entry.oldId())) {
                 throw new IllegalStateException("Alias leaked into canonical registry IDs: " + entry.oldId());
             }
         }
@@ -157,10 +158,10 @@ public final class ThemeliosIdMigration {
 
     private static void requireCanonicalRegistration(Entry entry) {
         List<String> missing = new ArrayList<>();
-        if (!Registries.BLOCK.containsId(entry.canonicalId())) {
+        if (!BuiltInRegistries.BLOCK.containsKey(entry.canonicalId())) {
             missing.add("block");
         }
-        if (!Registries.ITEM.containsId(entry.canonicalId())) {
+        if (!BuiltInRegistries.ITEM.containsKey(entry.canonicalId())) {
             missing.add("item");
         }
         if (!missing.isEmpty()) {
@@ -253,6 +254,6 @@ public final class ThemeliosIdMigration {
     }
 
     private static Identifier id(String path) {
-        return Identifier.of(ErydonThemelios.MOD_ID, path);
+        return Identifier.fromNamespaceAndPath(ErydonThemelios.MOD_ID, path);
     }
 }

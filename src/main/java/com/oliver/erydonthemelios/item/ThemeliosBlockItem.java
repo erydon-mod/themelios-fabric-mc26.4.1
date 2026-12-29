@@ -2,29 +2,30 @@ package com.oliver.erydonthemelios.item;
 
 import com.oliver.erydonthemelios.ErydonThemelios;
 import com.oliver.erydonthemelios.client.migration.IdAliasSearchVocabulary;
-import net.minecraft.block.Block;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import net.minecraft.resources.Identifier;
 
-import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 
 /** Keeps player placement help separate from the vocabulary used to index creative search. */
 public final class ThemeliosBlockItem extends BlockItem {
-    public ThemeliosBlockItem(Block block, Item.Settings settings) {
-        super(block, settings);
+    public ThemeliosBlockItem(Block block, Item.Properties properties) {
+        super(block, properties);
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context,
-                              List<Text> tooltip, TooltipType type) {
-        super.appendTooltip(stack, context, tooltip, type);
-        Identifier itemId = Registries.ITEM.getId(stack.getItem());
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display,
+                              Consumer<Component> tooltip, TooltipFlag type) {
+        super.appendHoverText(stack, context, display, tooltip, type);
+        Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (itemId == null || !ErydonThemelios.MOD_ID.equals(itemId.getNamespace())) {
             return;
         }
@@ -33,11 +34,11 @@ public final class ThemeliosBlockItem extends BlockItem {
             return;
         }
         for (String term : IdAliasSearchVocabulary.terms(itemId)) {
-            tooltip.add(Text.literal(term));
+            tooltip.accept(Component.literal(term));
         }
     }
 
-    private static void addPlacementHelp(String path, List<Text> tooltip) {
+    private static void addPlacementHelp(String path, Consumer<Component> tooltip) {
         if (path.endsWith("_block")) hint(tooltip, "block");
         else if (path.endsWith("_slab")) hint(tooltip, "slab");
         else if (path.endsWith("_stairs")) hint(tooltip, "stairs");
@@ -59,7 +60,7 @@ public final class ThemeliosBlockItem extends BlockItem {
         }
     }
 
-    private static void hint(List<Text> tooltip, String key) {
-        tooltip.add(Text.translatable("tooltip.themelios." + key).formatted(Formatting.GRAY));
+    private static void hint(Consumer<Component> tooltip, String key) {
+        tooltip.accept(Component.translatable("tooltip.themelios." + key).withStyle(ChatFormatting.GRAY));
     }
 }

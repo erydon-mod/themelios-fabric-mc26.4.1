@@ -1,7 +1,7 @@
 package com.oliver.erydonthemelios.client.model;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -24,7 +24,7 @@ final class SynapheiaWorldAlignmentTest {
 
     @Test
     void bottomTopAndDoubleSlabsKeepTheirWorldCropOnEveryFace() {
-        for (BlockPos pos : List.of(BlockPos.ORIGIN,
+        for (BlockPos pos : List.of(BlockPos.ZERO,
                 new BlockPos(-7, 31, -11), new BlockPos(8, -19, 13))) {
             for (Direction face : Direction.values()) {
                 for (float low : new float[]{0.0F, 0.5F}) {
@@ -51,7 +51,7 @@ final class SynapheiaWorldAlignmentTest {
 
     @Test
     void partialAndCrossCellSurfacesUseTheSamePhaseAtSignedCoordinates() {
-        for (BlockPos pos : List.of(BlockPos.ORIGIN,
+        for (BlockPos pos : List.of(BlockPos.ZERO,
                 new BlockPos(-13, -7, 11), new BlockPos(17, 19, -23))) {
             for (Direction face : Direction.values()) {
                 for (List<SpiralStairCtmGeometry.Vertex> vertices : List.of(
@@ -122,6 +122,6 @@ final class SynapheiaWorldAlignmentTest {
                 : face.getAxis() == Direction.Axis.Y ? t : height;
         // Deliberately unrelated authored UVs: world alignment must come from position.
         return new SpiralStairCtmGeometry.Vertex(x, y, z, -1, 0, true,
-                face.getOffsetX(), face.getOffsetY(), face.getOffsetZ(), 0.37F, 0.61F);
+                face.getStepX(), face.getStepY(), face.getStepZ(), 0.37F, 0.61F);
     }
 }

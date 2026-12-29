@@ -1,21 +1,25 @@
 package com.oliver.erydonthemelios;
 
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 public final class ModItemGroups {
-    public static final ItemGroup ERYDON_THEMELIOS = Registry.register(
-            Registries.ITEM_GROUP,
-            Identifier.of(ErydonThemelios.MOD_ID, "themelios"),
-            FabricItemGroup.builder()
+    private static final ResourceKey<CreativeModeTab> TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB,
+            Identifier.fromNamespaceAndPath(ErydonThemelios.MOD_ID, "themelios"));
+    public static final CreativeModeTab ERYDON_THEMELIOS = Registry.register(
+            BuiltInRegistries.CREATIVE_MODE_TAB,
+            TAB,
+            FabricCreativeModeTab.builder()
                     .icon(() -> new ItemStack(ModItems.EMBLEM))
-                    .displayName(Text.translatable("itemGroup.themelios"))
-                    .entries((context, entries) -> ModBlocks.orderedBlocks().forEach(entries::add))
+                    .title(Component.translatable("itemGroup.themelios"))
                     .build()
     );
 
@@ -23,6 +27,7 @@ public final class ModItemGroups {
     }
 
     public static void register() {
+        CreativeModeTabEvents.modifyOutputEvent(TAB).register(output -> ModBlocks.orderedBlocks().forEach(output::accept));
         ErydonThemelios.LOGGER.info("[{}] Creative tab registered", ErydonThemelios.MOD_ID);
     }
 }

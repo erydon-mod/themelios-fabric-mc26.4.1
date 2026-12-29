@@ -1,12 +1,12 @@
 package com.oliver.erydonthemelios.client.model;
 
 import com.oliver.erydonthemelios.client.model.SpiralStairCtmGeometry.Vertex;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.screen.PlayerScreenHandler;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,15 +40,19 @@ public enum SynapheiaGrout {
     }
 
     private Identifier spriteId(int resolution) {
-        return Identifier.of("minecraft", "optifine/ctm/tiled_grout/" + resolution + "/"
+        return Identifier.fromNamespaceAndPath("minecraft", "optifine/ctm/tiled_grout/" + resolution + "/"
                 + name().toLowerCase(Locale.ROOT));
     }
 
-    Sprite sprite(int stockWidth) {
+    Identifier maskId(int stockWidth) {
         int tier = stockWidth >= 64 ? 2 : stockWidth >= 32 ? 1 : 0;
-        Identifier id = MASK_IDS.get(ordinal() * 3 + tier);
-        Sprite sprite = MinecraftClient.getInstance().getSpriteAtlas(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE).apply(id);
-        if (!id.equals(sprite.getContents().getId())) {
+        return MASK_IDS.get(ordinal() * 3 + tier);
+    }
+
+    TextureAtlasSprite sprite(int stockWidth) {
+        Identifier id = maskId(stockWidth);
+        TextureAtlasSprite sprite = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS).getSprite(id);
+        if (!id.equals(sprite.contents().name())) {
             throw new IllegalStateException("Synapheia grout sprite is missing from the block atlas: " + id);
         }
         return sprite;

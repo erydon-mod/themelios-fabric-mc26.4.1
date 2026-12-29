@@ -1,7 +1,7 @@
 package com.oliver.erydonthemelios.mixin.client.compat.axiom;
 
 import com.oliver.erydonthemelios.client.migration.IdAliasSearchVocabulary;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;

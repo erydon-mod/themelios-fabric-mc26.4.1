@@ -9,17 +9,19 @@ import com.oliver.erydonthemelios.block.CylinderBlock;
 import com.oliver.erydonthemelios.block.CorniceBlock;
 import com.oliver.erydonthemelios.item.ThemeliosBlockItem;
 import com.oliver.erydonthemelios.migration.ThemeliosIdMigration;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.MapColor;
-import net.minecraft.block.SlabBlock;
-import net.minecraft.block.StairsBlock;
-import net.minecraft.block.WallBlock;
-import net.minecraft.item.Item;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.MapColor;
+import com.oliver.erydonthemelios.block.StoneSlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.item.Item;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.Identifier;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -48,82 +50,89 @@ public final class ModBlocks {
     }
 
     public static List<Block> orderedBlocks() {
-        return ModBlockOrdering.orderedBlocks(BLOCKS);
+        return CreativeOrder.BLOCKS;
+    }
+
+    private static final class CreativeOrder {
+        static final List<Block> BLOCKS = ModBlockOrdering.orderedBlocks(ModBlocks.BLOCKS);
     }
 
     private static Map<String, Block> registerBlocks() {
         Map<String, Block> blocks = new LinkedHashMap<>();
         for (String name : ModBlockIds.FULL_BLOCKS) {
-            blocks.put(name, registerBlock(name, createStoneBlock()));
+            blocks.put(name, registerBlock(name, createStoneBlock(name)));
         }
         for (String name : ModBlockIds.SLABS) {
-            blocks.put(name, registerBlock(name, new SlabBlock(createStoneShapeSettings())));
+            blocks.put(name, registerBlock(name, new StoneSlabBlock(createStoneShapeSettings(name))));
         }
         for (String name : ModBlockIds.STAIRS) {
-            blocks.put(name, registerBlock(name, new StairsBlock(Blocks.STONE.getDefaultState(), createStoneShapeSettings())));
+            blocks.put(name, registerBlock(name, new StairBlock(Blocks.STONE.defaultBlockState(), createStoneShapeSettings(name)) { }));
         }
         for (String name : ModBlockIds.WALLS) {
-            blocks.put(name, registerBlock(name, new WallBlock(createStoneShapeSettings())));
+            blocks.put(name, registerBlock(name, new WallBlock(createStoneShapeSettings(name))));
         }
         for (String name : ModBlockIds.POSTS) {
-            blocks.put(name, registerBlock(name, new PostBlock(createStoneShapeSettings())));
+            blocks.put(name, registerBlock(name, new PostBlock(createStoneShapeSettings(name))));
         }
         for (String name : ModBlockIds.HORIZONTAL_SLICES) {
-            blocks.put(name, registerBlock(name, new HorizontalSliceBlock(createStoneShapeSettings())));
+            blocks.put(name, registerBlock(name, new HorizontalSliceBlock(createStoneShapeSettings(name))));
         }
         for (String name : ModBlockIds.VERTICAL_SLICES) {
-            blocks.put(name, registerBlock(name, new VerticalSliceBlock(createStoneShapeSettings())));
+            blocks.put(name, registerBlock(name, new VerticalSliceBlock(createStoneShapeSettings(name))));
         }
         for (String name : ModBlockIds.LAYERS) {
-            blocks.put(name, registerBlock(name, new LayerBlock(createStoneShapeSettings())));
+            blocks.put(name, registerBlock(name, new LayerBlock(createStoneShapeSettings(name))));
         }
         for (String name : ModBlockIds.VERTICAL_LAYERS) {
-            blocks.put(name, registerBlock(name, new LayerVerticalBlock(createStoneShapeSettings())));
+            blocks.put(name, registerBlock(name, new LayerVerticalBlock(createStoneShapeSettings(name))));
         }
         for (String name : ModBlockIds.CYLINDER_SMALLS) {
-            blocks.put(name, registerBlock(name, new CylinderBlock(createStoneShapeSettings(), 4.0, 12.0)));
+            blocks.put(name, registerBlock(name, new CylinderBlock(createStoneShapeSettings(name), 4.0, 12.0)));
         }
         for (String name : ModBlockIds.CYLINDER_LARGES) {
-            blocks.put(name, registerBlock(name, new CylinderBlock(createStoneShapeSettings(), 0.0, 16.0)));
+            blocks.put(name, registerBlock(name, new CylinderBlock(createStoneShapeSettings(name), 0.0, 16.0)));
         }
         for (String name : ModBlockIds.CORNICE_SMALLS) {
             blocks.put(name, registerBlock(name,
-                    new CorniceBlock(createStoneShapeSettings(), CorniceBlock.Size.SMALL)));
+                    new CorniceBlock(createStoneShapeSettings(name), CorniceBlock.Size.SMALL)));
         }
         for (String name : ModBlockIds.CORNICE_LARGES) {
             blocks.put(name, registerBlock(name,
-                    new CorniceBlock(createStoneShapeSettings(), CorniceBlock.Size.LARGE)));
+                    new CorniceBlock(createStoneShapeSettings(name), CorniceBlock.Size.LARGE)));
         }
         return Collections.unmodifiableMap(blocks);
     }
 
-    private static Block createStoneBlock() {
-        return new Block(createStoneSettings());
+    private static Block createStoneBlock(String name) {
+        return new Block(createStoneSettings(name));
     }
 
-    private static AbstractBlock.Settings createStoneSettings() {
-        return AbstractBlock.Settings.create()
-                .mapColor(MapColor.IRON_GRAY)
+    private static BlockBehaviour.Properties createStoneSettings(String name) {
+        return BlockBehaviour.Properties.of()
+                .setId(ResourceKey.create(Registries.BLOCK, id(ThemeliosIdMigration.canonicalPath(name))))
+                .mapColor(MapColor.METAL)
                 .strength(1.5f, 6.0f)
-                .requiresTool();
+                .requiresCorrectToolForDrops();
     }
 
-    private static AbstractBlock.Settings createStoneShapeSettings() {
-        return createStoneSettings().nonOpaque();
+    private static BlockBehaviour.Properties createStoneShapeSettings(String name) {
+        return createStoneSettings(name).noOcclusion();
     }
 
     private static Block registerBlock(String name, Block block) {
         String canonicalName = ThemeliosIdMigration.canonicalPath(name);
+        Registry.register(BuiltInRegistries.BLOCK, id(canonicalName), block);
         registerBlockItem(canonicalName, block);
-        return Registry.register(Registries.BLOCK, id(canonicalName), block);
+        return block;
     }
 
     private static Item registerBlockItem(String name, Block block) {
-        return Registry.register(Registries.ITEM, id(name), new ThemeliosBlockItem(block, new Item.Settings()));
+        return Registry.register(BuiltInRegistries.ITEM, id(name), new ThemeliosBlockItem(block, new Item.Properties()
+                .setId(ResourceKey.create(Registries.ITEM, id(name))).useBlockDescriptionPrefix()));
     }
 
     private static Identifier id(String name) {
-        return Identifier.of(ErydonThemelios.MOD_ID, name);
+        return Identifier.fromNamespaceAndPath(ErydonThemelios.MOD_ID, name);
     }
 
     private static List<Block> blocksFor(List<String> names) {

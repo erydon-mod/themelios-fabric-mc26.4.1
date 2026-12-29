@@ -1,13 +1,13 @@
 package com.oliver.erydonthemelios.client.texturealias;
 
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackCompatibility;
-import net.minecraft.resource.ResourcePackProfile;
-import net.minecraft.resource.ResourcePackSource;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.resource.featuretoggle.FeatureSet;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.repository.PackCompatibility;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,7 +36,7 @@ public final class CollectionPackProfileLaunchChecks {
     private static void verify(String id, String marker, CollectionResourcePackCompatibility.Reason expected) {
         AtomicInteger opens = new AtomicInteger();
         AtomicReference<TextureAliasTestSupport.FakePack> inspected = new AtomicReference<>();
-        ResourcePackProfile profile = profile(id, () -> {
+        Pack profile = profile(id, () -> {
             opens.incrementAndGet();
             var raw = new TextureAliasTestSupport.FakePack(id);
             if (marker != null) raw.put(CollectionResourcePackCompatibility.COLLECTION_MARKER_ID, marker);
@@ -50,9 +50,9 @@ public final class CollectionPackProfileLaunchChecks {
         require(first.reason() == expected, "Raw marker classification disagreed: " + id);
         for (int repeat = 0; repeat < 4; repeat++) {
             require(diagnostic.erydon$collectionStatus() == first, "Profile rebuilt its immutable report");
-            require(profile.getCompatibility() == (first.rejected() ? ResourcePackCompatibility.TOO_OLD
-                    : ResourcePackCompatibility.COMPATIBLE), "UI compatibility disagreed with marker: " + id);
-            Text description = profile.getDescription();
+            require(profile.getCompatibility() == (first.rejected() ? PackCompatibility.TOO_OLD
+                    : PackCompatibility.COMPATIBLE), "UI compatibility disagreed with marker: " + id);
+            Component description = profile.getDescription();
             require(hasReason(description, expected.translationKey()) == first.rejected(),
                     "Pack description omitted/duplicated marker rejection: " + id);
         }
@@ -60,8 +60,8 @@ public final class CollectionPackProfileLaunchChecks {
         require(inspected.get().supplierReads(TextureAliasTestSupport.ALIAS) == 0,
                 "UI diagnostics eagerly read a texture");
         require(inspected.get().closeCount() == 1, "Raw marker inspection leaked its pack handle");
-        try (ResourcePack loaded = profile.createResourcePack()) {
-            require(loaded.getNamespaces(ResourceType.CLIENT_RESOURCES).isEmpty() == first.rejected(),
+        try (PackResources loaded = profile.open().findFirst().orElseThrow()) {
+            require(loaded.getNamespaces(PackType.CLIENT_RESOURCES).isEmpty() == first.rejected(),
                     "Asset gate disagreed with cached UI decision: " + id);
         }
     }
@@ -79,41 +79,41 @@ public final class CollectionPackProfileLaunchChecks {
         var diagnostic = (CollectionPackProfile) (Object) profile;
         require(diagnostic.erydon$collectionStatus().compatible(), "Initial marker was not compatible");
         marker.set(VALID.replace("\"family_compatibility_generation\":3", "\"family_compatibility_generation\":2"));
-        try (ResourcePack loaded = profile.createResourcePack()) {
-            require(loaded.getNamespaces(ResourceType.CLIENT_RESOURCES).isEmpty(), "Reload accepted changed incompatible assets");
+        try (PackResources loaded = profile.open().findFirst().orElseThrow()) {
+            require(loaded.getNamespaces(PackType.CLIENT_RESOURCES).isEmpty(), "Reload accepted changed incompatible assets");
         }
         require(diagnostic.erydon$collectionStatus().reason() == CollectionResourcePackCompatibility.Reason.WRONG_FAMILY_GENERATION,
                 "Profile retained stale compatible status after asset reload");
-        require(profile.getCompatibility() == ResourcePackCompatibility.TOO_OLD
+        require(profile.getCompatibility() == PackCompatibility.TOO_OLD
                         && hasReason(profile.getDescription(), CollectionResourcePackCompatibility.Reason.WRONG_FAMILY_GENERATION.translationKey()),
                 "Reload status and pack list disagreed");
         marker.set(VALID);
-        try (ResourcePack loaded = profile.createResourcePack()) {
-            require(!loaded.getNamespaces(ResourceType.CLIENT_RESOURCES).isEmpty(), "Reload rejected restored compatible assets");
+        try (PackResources loaded = profile.open().findFirst().orElseThrow()) {
+            require(!loaded.getNamespaces(PackType.CLIENT_RESOURCES).isEmpty(), "Reload rejected restored compatible assets");
         }
         require(diagnostic.erydon$collectionStatus().compatible()
-                        && profile.getCompatibility() == ResourcePackCompatibility.COMPATIBLE,
+                        && profile.getCompatibility() == PackCompatibility.COMPATIBLE,
                 "Profile retained stale rejection after asset reload");
         require(opens.get() == 3, "Asset reload diagnostics opened an extra raw pack");
     }
 
-    private static boolean hasReason(Text text, String key) {
-        if (text.getContent() instanceof TranslatableTextContent translated && translated.getKey().equals(key)) return true;
-        for (Text child : text.getSiblings()) if (hasReason(child, key)) return true;
+    private static boolean hasReason(Component text, String key) {
+        if (text.getContents() instanceof TranslatableContents translated && translated.getKey().equals(key)) return true;
+        for (Component child : text.getSiblings()) if (hasReason(child, key)) return true;
         return false;
     }
 
-    private static ResourcePackProfile profile(String id, java.util.function.Supplier<ResourcePack> factory) {
-        var info = new net.minecraft.resource.ResourcePackInfo(id, Text.literal(id), ResourcePackSource.NONE,
+    private static Pack profile(String id, java.util.function.Supplier<PackResources> factory) {
+        var info = new net.minecraft.server.packs.PackLocationInfo(id, Component.literal(id), PackSource.DEFAULT,
                 java.util.Optional.empty());
-        ResourcePackProfile.PackFactory opener = new ResourcePackProfile.PackFactory() {
-            @Override public ResourcePack open(net.minecraft.resource.ResourcePackInfo ignored) { return factory.get(); }
-            @Override public ResourcePack openWithOverlays(net.minecraft.resource.ResourcePackInfo ignored,
-                                                          ResourcePackProfile.Metadata metadata) { return factory.get(); }
+        Pack.ResourcesSupplier opener = new Pack.ResourcesSupplier() {
+            @Override public PackResources openMetadata(net.minecraft.server.packs.PackLocationInfo ignored) { return factory.get(); }
+            @Override public java.util.stream.Stream<PackResources> openResources(net.minecraft.server.packs.PackLocationInfo ignored,
+                                                          Pack.Metadata metadata) { return java.util.stream.Stream.of(factory.get()); }
         };
-        return new ResourcePackProfile(info, opener, new ResourcePackProfile.Metadata(Text.literal("Fixture description"),
-                ResourcePackCompatibility.COMPATIBLE, FeatureSet.empty(), java.util.List.of()),
-                new net.minecraft.resource.ResourcePackPosition(false, ResourcePackProfile.InsertionPosition.TOP, false));
+        return new Pack(info, opener, new Pack.Metadata(Component.literal("Fixture description"),
+                PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), java.util.List.of()),
+                new net.minecraft.server.packs.PackSelectionConfig(false, Pack.Position.TOP, false));
     }
 
     private static void require(boolean value, String message) { if (!value) throw new AssertionError(message); }

@@ -3,10 +3,10 @@ package com.oliver.erydonthemelios.client.migration;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.oliver.erydonthemelios.migration.ThemeliosIdMigration;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Language;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.resources.Identifier;
+import net.minecraft.locale.Language;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -84,7 +84,7 @@ class IdAliasSearchVocabularyTest {
 
     @Test
     void foreignItemsDoNotAddSearchTextOrAllocateAReplacementString() {
-        assertTrue(IdAliasSearchVocabulary.terms(Identifier.of("minecraft", "stone")).isEmpty());
+        assertTrue(IdAliasSearchVocabulary.terms(Identifier.fromNamespaceAndPath("minecraft", "stone")).isEmpty());
         String original = new String("stone");
         assertSame(original, IdAliasSearchVocabulary.appendTerms(original, List.of(), false));
         assertNull(IdAliasSearchVocabulary.appendTerms(null, List.of(), false));
@@ -112,16 +112,16 @@ class IdAliasSearchVocabularyTest {
         Language original = Language.getInstance();
         try {
             Language german = language(languageEntries("de_de"));
-            Language.setInstance(german);
+            Language.inject(german);
             List<String> germanStairs = IdAliasSearchVocabulary.termsForPath("aganite_stairs");
             assertTrue(germanStairs.containsAll(List.of("stufen", "treppe", "steps")));
             assertTerms("aganite_cylinder_small", "poliert", "geschliffen", "spiegelglanz");
             assertTerms("aganite_cornice_small", "gesims", "zierleiste");
             assertSame(germanStairs, IdAliasSearchVocabulary.termsForPath("aganite_stairs"));
-            Language.setInstance(german);
+            Language.inject(german);
             assertSame(germanStairs, IdAliasSearchVocabulary.termsForPath("aganite_stairs"));
 
-            Language.setInstance(language(languageEntries("es_es")));
+            Language.inject(language(languageEntries("es_es")));
             List<String> spanishStairs = IdAliasSearchVocabulary.termsForPath("aganite_stairs");
             assertNotSame(germanStairs, spanishStairs);
             assertTrue(spanishStairs.containsAll(List.of("peldaños", "escalera", "steps")));
@@ -133,21 +133,21 @@ class IdAliasSearchVocabularyTest {
                     "themelios:aganite_block_bronzerose")));
             assertSame(rosette, IdAliasSearchVocabulary.termsForPath("aganite_block_bronzerose"));
 
-            Language.setInstance(language(languageEntries("fr_fr")));
+            Language.inject(language(languageEntries("fr_fr")));
             assertTerms("aganite_cylinder_small", "poli", "adouci", "miroir", "colonne");
             assertTerms("aganite_cornice_small", "corniche", "moulure");
             assertTerms("aganite_guilloche_silver_block", "byzantin", "guilloche", "motif guilloché");
-            Language.setInstance(language(languageEntries("ja_jp")));
+            Language.inject(language(languageEntries("ja_jp")));
             assertTerms("aganite_cylinder_small", "研磨", "つや消し研磨", "鏡面", "円柱");
             assertTerms("aganite_cornice_small", "コーニス", "繰形");
             assertTerms("aganite_guilloche_silver_block", "ビザンティン", "ギヨシェ", "金属象嵌");
 
-            Language.setInstance(german);
+            Language.inject(german);
             List<String> restored = IdAliasSearchVocabulary.termsForPath("aganite_stairs");
             assertEquals(germanStairs, restored);
             assertNotSame(germanStairs, restored, "Retired cache maps must be released");
         } finally {
-            Language.setInstance(original);
+            Language.inject(original);
         }
     }
 
@@ -155,13 +155,13 @@ class IdAliasSearchVocabularyTest {
     void unavailableTranslationsKeepEnglishWithoutIndexingMissingKeys() {
         Language original = Language.getInstance();
         try {
-            Language.setInstance(language(new JsonObject()));
+            Language.inject(language(new JsonObject()));
             List<String> terms = IdAliasSearchVocabulary.termsForPath("aganite_post");
             assertTrue(terms.containsAll(List.of("beam", "rod", "polished")));
             assertTrue(terms.stream().noneMatch(term -> term.startsWith("search.themelios.")));
             assertTrue(IdAliasSearchVocabulary.termsForPath("unrecognised_shape").isEmpty());
         } finally {
-            Language.setInstance(original);
+            Language.inject(original);
         }
     }
 
@@ -174,12 +174,12 @@ class IdAliasSearchVocabularyTest {
 
     private static Language language(JsonObject entries) {
         return new Language() {
-            @Override public String get(String key, String fallback) {
+            @Override public String getOrDefault(String key, String fallback) {
                 return entries.has(key) ? entries.get(key).getAsString() : fallback;
             }
-            @Override public boolean hasTranslation(String key) { return entries.has(key); }
-            @Override public boolean isRightToLeft() { return false; }
-            @Override public OrderedText reorder(StringVisitable text) { return OrderedText.EMPTY; }
+            @Override public boolean has(String key) { return entries.has(key); }
+            @Override public boolean isDefaultRightToLeft() { return false; }
+            @Override public FormattedCharSequence getVisualOrder(FormattedText text) { return FormattedCharSequence.EMPTY; }
         };
     }
 

@@ -1,9 +1,8 @@
 package com.oliver.erydonthemelios.client.model;
 
 import com.oliver.erydonthemelios.ThemeliosShapeFamilies;
-import net.minecraft.client.util.ModelIdentifier;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
@@ -139,28 +138,23 @@ final class SynapheiaFamilyCoverageTest {
         try (var paths = Files.list(blockstates)) {
             for (Path path : paths.filter(file -> file.toString().endsWith("_slab.json")).toList()) {
                 String slab = path.getFileName().toString().replace(".json", "");
-                for (String type : List.of("bottom", "top", "double")) {
-                    assertTrue(SynapheiaModelLoadingPlugin.ownsCtmModel(
-                            new ModelIdentifier(id("themelios:" + slab), "type=" + type)), slab);
-                    checked++;
-                }
+                assertTrue(SynapheiaModelLoadingPlugin.ownsCtmModel(id("themelios:" + slab)), slab);
+                checked++;
                 assertFalse(SynapheiaModelLoadingPlugin.ownsCtmModel(
-                        new ModelIdentifier(id("themelios:" + slab), "inventory")), slab);
-                assertFalse(SynapheiaModelLoadingPlugin.ownsCtmModel(
-                        new ModelIdentifier(id("erydon:" + slab), "type=bottom")), slab);
+                        id("erydon:" + slab)), slab);
             }
         }
-        assertEquals(882, checked, "All 294 material/finish slabs have three placed variants.");
+        assertEquals(294, checked, "All material/finish slabs have a single placed model owner.");
         assertFalse(SynapheiaModelLoadingPlugin.ownsCtmModel(null),
                 "Component model resources have no placed blockstate model identifier.");
         assertFalse(SynapheiaModelLoadingPlugin.ownsCtmModel(
-                new ModelIdentifier(id("minecraft:stone"), "")));
+                id("minecraft:stone")));
         assertFalse(SynapheiaModelLoadingPlugin.ownsCtmModel(
-                new ModelIdentifier(id("themelios:imaginary_slab"), "type=bottom")));
+                id("themelios:imaginary_slab")));
 
         publish(List.of());
         assertFalse(SynapheiaModelLoadingPlugin.ownsCtmModel(
-                new ModelIdentifier(id("themelios:aganite_slab"), "type=bottom")),
+                id("themelios:aganite_slab")),
                 "A resource reload without a matching rule releases CTM ownership.");
     }
 

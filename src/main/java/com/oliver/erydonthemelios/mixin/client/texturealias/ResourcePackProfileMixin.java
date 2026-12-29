@@ -3,11 +3,11 @@ package com.oliver.erydonthemelios.mixin.client.texturealias;
 import com.oliver.erydonthemelios.client.texturealias.CollectionResourcePackCompatibility;
 import com.oliver.erydonthemelios.client.texturealias.CollectionPackProfile;
 import com.oliver.erydonthemelios.client.texturealias.FamilyTextureAliasCoordinator;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackCompatibility;
-import net.minecraft.resource.ResourcePackProfile;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.repository.PackCompatibility;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,77 +16,76 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(value = ResourcePackProfile.class, priority = 900)
+@Mixin(value = Pack.class, priority = 900)
 abstract class ResourcePackProfileMixin implements CollectionPackProfile {
-    @Shadow @Final private ResourcePackProfile.PackFactory packFactory;
-    @Shadow @Final private net.minecraft.resource.ResourcePackInfo info;
-    @Shadow @Final private ResourcePackProfile.Metadata metaData;
+    @Shadow @Final private Pack.ResourcesSupplier resources;
+    @Shadow @Final private net.minecraft.server.packs.PackLocationInfo location;
+    @Shadow @Final private Pack.Metadata metadata;
 
     @Unique private CollectionResourcePackCompatibility.Report themelios$collectionReport;
 
     @Override
     public synchronized CollectionResourcePackCompatibility.Report erydon$collectionStatus() {
         if (themelios$collectionReport == null) {
-            ResourcePackProfile profile = (ResourcePackProfile) (Object) this;
+            Pack profile = (Pack) (Object) this;
             // Read only the small marker through the raw factory: no alias wrapping/hash preload.
-            try (ResourcePack raw = packFactory.open(info)) {
+            try (var opened = resources.openResources(location, metadata);
+                 PackResources raw = opened.findFirst().orElseThrow()) {
                 themelios$collectionReport = CollectionResourcePackCompatibility.inspect(
-                        profile.getId(), metaData.description().getString(), raw);
+                        profile.getId(), metadata.description().getString(), raw);
             } catch (RuntimeException exception) {
                 themelios$collectionReport = CollectionResourcePackCompatibility.unavailable(
-                        profile.getId(), metaData.description().getString());
+                        profile.getId(), metadata.description().getString());
             }
         }
         return themelios$collectionReport;
     }
 
     @Inject(method = "getCompatibility", at = @At("HEAD"), cancellable = true)
-    private void themelios$markIncompatibleCollectionPack(CallbackInfoReturnable<ResourcePackCompatibility> callback) {
+    private void themelios$markIncompatibleCollectionPack(CallbackInfoReturnable<PackCompatibility> callback) {
         if (FamilyTextureAliasCoordinator.isLeader() && erydon$collectionStatus().rejected()) {
-            callback.setReturnValue(ResourcePackCompatibility.TOO_OLD);
+            callback.setReturnValue(PackCompatibility.TOO_OLD);
         }
     }
 
     @Inject(method = "getDescription", at = @At("RETURN"), cancellable = true)
-    private void themelios$explainIncompatibleCollectionPack(CallbackInfoReturnable<Text> callback) {
+    private void themelios$explainIncompatibleCollectionPack(CallbackInfoReturnable<Component> callback) {
         if (!FamilyTextureAliasCoordinator.isLeader()) return;
         var status = erydon$collectionStatus();
         if (status.rejected()) {
             callback.setReturnValue(callback.getReturnValue().copy().append("\n")
-                    .append(Text.translatable(status.reason().translationKey()).formatted(Formatting.RED)));
+                    .append(Component.translatable(status.reason().translationKey()).withStyle(ChatFormatting.RED)));
         }
     }
 
-    @Inject(method = "createResourcePack", at = @At("HEAD"))
-    private void themelios$invalidateCollectionStatus(CallbackInfoReturnable<ResourcePack> callback) {
+    @Inject(method = "open", at = @At("HEAD"))
+    private void themelios$invalidateCollectionStatus(CallbackInfoReturnable<java.util.stream.Stream<PackResources>> callback) {
         synchronized (this) {
             // Run before any family RETURN callback can cancel later injections.
             themelios$collectionReport = null;
         }
     }
 
-    @Inject(method = "createResourcePack", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "open", at = @At("RETURN"), cancellable = true)
     private void themelios$wrapExactTextureAliasPack(
-            CallbackInfoReturnable<ResourcePack> info
+            CallbackInfoReturnable<java.util.stream.Stream<PackResources>> info
     ) {
         if (!FamilyTextureAliasCoordinator.isLeader()) {
             return;
         }
 
-        ResourcePack original = info.getReturnValue();
-        ResourcePackProfile profile = (ResourcePackProfile) (Object) this;
-        var status = CollectionResourcePackCompatibility.inspect(profile.getId(), metaData.description().getString(), original);
+        info.setReturnValue(info.getReturnValue().map(this::themelios$wrapPack));
+    }
+
+    @Unique
+    private PackResources themelios$wrapPack(PackResources original) {
+        Pack profile = (Pack) (Object) this;
+        var status = CollectionResourcePackCompatibility.inspect(profile.getId(), metadata.description().getString(), original);
         synchronized (this) {
             // A resource reload may reuse the profile after its pack files changed.
             themelios$collectionReport = status;
         }
-        ResourcePack pack = CollectionResourcePackCompatibility.disableIfLegacy(profile.getId(), original, status);
-        ResourcePack wrapped =
-                FamilyTextureAliasCoordinator.wrapFamilyNamespaces(pack);
-        if (wrapped != pack) {
-            info.setReturnValue(wrapped);
-        } else if (pack != original) {
-            info.setReturnValue(pack);
-        }
+        PackResources pack = CollectionResourcePackCompatibility.disableIfLegacy(profile.getId(), original, status);
+        return FamilyTextureAliasCoordinator.wrapFamilyNamespaces(pack);
     }
 }

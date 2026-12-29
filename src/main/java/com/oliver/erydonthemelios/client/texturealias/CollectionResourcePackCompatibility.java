@@ -3,11 +3,11 @@ package com.oliver.erydonthemelios.client.texturealias;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.oliver.erydonthemelios.compat.FamilyReleaseCompatibility;
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourcePackInfo;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,10 +27,10 @@ import java.util.regex.Pattern;
  */
 public final class CollectionResourcePackCompatibility {
     public static final Identifier COLLECTION_MARKER_ID =
-            Identifier.of("erydon", "erydon_collection_pack.json");
+            Identifier.fromNamespaceAndPath("erydon", "erydon_collection_pack.json");
 
     private static final Logger LOGGER =
-            LoggerFactory.getLogger("ERYDON/ResourcePackCompatibility");
+            LoggerFactory.getLogger("ERYDON/PackCompatibility");
     private static final String OWNER_MOD_ID = "themelios";
     private static final int CURRENT_FAMILY_ASSET_GENERATION = 2;
     private static final Pattern FULL_SEMANTIC_VERSION =
@@ -61,15 +61,15 @@ public final class CollectionResourcePackCompatibility {
         public boolean rejected() { return isCollection() && !compatible(); }
     }
 
-    public static Report inspect(String profileId, String description, ResourcePack pack) {
+    public static Report inspect(String profileId, String description, PackResources pack) {
         return inspect(profileId, description, pack, currentCompatibilityGeneration());
     }
 
-    static Report inspect(String profileId, String description, ResourcePack pack, int expectedGeneration) {
+    static Report inspect(String profileId, String description, PackResources pack, int expectedGeneration) {
         boolean namedCollection = looksLikeOfficialCollectionPack(profileId, description);
         boolean identifiedCollection = namedCollection;
         try {
-            InputSupplier<InputStream> supplier = pack.open(ResourceType.CLIENT_RESOURCES, COLLECTION_MARKER_ID);
+            IoSupplier<InputStream> supplier = pack.getResource(PackType.CLIENT_RESOURCES, COLLECTION_MARKER_ID);
             if (supplier == null) return report(namedCollection ? Reason.MISSING_MARKER : Reason.NOT_COLLECTION);
             identifiedCollection = true;
             // A marker identifies a renamed official pack too; filenames never establish compatibility.
@@ -117,16 +117,16 @@ public final class CollectionResourcePackCompatibility {
         }
     }
 
-    public static ResourcePack disableIfLegacy(String profileId, String description, ResourcePack pack) {
+    public static PackResources disableIfLegacy(String profileId, String description, PackResources pack) {
         return disableIfLegacy(profileId, description, pack, currentCompatibilityGeneration());
     }
 
-    static ResourcePack disableIfLegacy(String profileId, String description, ResourcePack pack, int expectedGeneration) {
+    static PackResources disableIfLegacy(String profileId, String description, PackResources pack, int expectedGeneration) {
         return disableIfLegacy(profileId, pack, inspect(profileId, description, pack, expectedGeneration));
     }
 
     /** Apply the already inspected decision so asset loading and profile diagnostics cannot disagree. */
-    public static ResourcePack disableIfLegacy(String profileId, ResourcePack pack, Report status) {
+    public static PackResources disableIfLegacy(String profileId, PackResources pack, Report status) {
         if (!status.rejected()) return pack;
         LOGGER.warn("Ignoring assets from incompatible ERYDON Collection pack '{}': {}.", profileId, status.reason());
         return new DisabledIncompatibleCollectionPack(pack);
@@ -150,47 +150,47 @@ public final class CollectionResourcePackCompatibility {
         return FamilyReleaseCompatibility.currentGeneration(OWNER_MOD_ID);
     }
 
-    private static final class DisabledIncompatibleCollectionPack implements ResourcePack {
-        private final ResourcePack delegate;
+    private static final class DisabledIncompatibleCollectionPack implements PackResources {
+        private final PackResources delegate;
 
-        private DisabledIncompatibleCollectionPack(ResourcePack delegate) {
+        private DisabledIncompatibleCollectionPack(PackResources delegate) {
             this.delegate = delegate;
         }
 
         @Override
-        public InputSupplier<InputStream> openRoot(String... segments) {
-            return delegate.openRoot(segments);
+        public IoSupplier<InputStream> getRootResource(String... segments) {
+            return delegate.getRootResource(segments);
         }
 
         @Override
-        public InputSupplier<InputStream> open(ResourceType type, Identifier id) {
+        public IoSupplier<InputStream> getResource(PackType type, Identifier id) {
             return null;
         }
 
         @Override
-        public void findResources(
-                ResourceType type,
+        public void listResources(
+                PackType type,
                 String namespace,
                 String prefix,
-                ResultConsumer consumer
+                ResourceOutput consumer
         ) {
         }
 
         @Override
-        public java.util.Set<String> getNamespaces(ResourceType type) {
+        public java.util.Set<String> getNamespaces(PackType type) {
             return java.util.Set.of();
         }
 
         @Override
-        public <T> T parseMetadata(
-                net.minecraft.resource.metadata.ResourceMetadataReader<T> metaReader
+        public <T> T getMetadataSection(
+                net.minecraft.server.packs.metadata.MetadataSectionType<T> metaReader
         ) throws IOException {
-            return delegate.parseMetadata(metaReader);
+            return delegate.getMetadataSection(metaReader);
         }
 
         @Override
-        public ResourcePackInfo getInfo() {
-            return delegate.getInfo();
+        public PackLocationInfo location() {
+            return delegate.location();
         }
 
         @Override

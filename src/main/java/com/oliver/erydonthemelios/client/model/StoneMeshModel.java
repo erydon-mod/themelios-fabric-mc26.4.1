@@ -3,19 +3,26 @@ package com.oliver.erydonthemelios.client.model;
 import com.oliver.erydonthemelios.client.model.StoneShell.Face;
 import com.oliver.erydonthemelios.client.model.StoneShell.Family;
 import com.oliver.erydonthemelios.client.model.StoneShell.Neighbour;
-import net.fabricmc.fabric.api.renderer.v1.model.ForwardingBakedModel;
-import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.BakedQuad;
-import net.minecraft.client.render.model.BasicBakedModel;
-import net.minecraft.client.render.model.MultipartBakedModel;
-import net.minecraft.client.texture.Sprite;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.BlockRenderView;
+import net.fabricmc.fabric.api.client.model.loading.v1.wrapper.WrapperBlockStateModel;
+import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
+import net.fabricmc.fabric.api.client.renderer.v1.model.FabricBlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.SingleVariant;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.dispatch.multipart.MultiPartModel;
+import net.minecraft.client.resources.model.SimpleModelWrapper;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.model.geom.builders.UVPair;
+import org.joml.Vector3f;
+import java.util.function.Predicate;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -28,95 +35,88 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /** Select a native stone shell before repeat textures and grout consume its quads. */
-final class StoneMeshModel extends ForwardingBakedModel {
+final class StoneMeshModel extends WrapperBlockStateModel {
     private static final Direction[] DIRECTIONS = Direction.values();
 
-    /** One per model loader. Multipart models are often shared by hundreds of state IDs. */
     static final class Loader {
-        private final Map<Family, Map<BakedModel, BakedModel>> models = new EnumMap<>(Family.class);
+        private final Map<BlockState, Fit> cornices = new ConcurrentHashMap<>();
+        private final Map<Family, Map<BlockStateModel, Fit>> shared = new EnumMap<>(Family.class);
 
-        BakedModel apply(Identifier id, BakedModel source, boolean inventory) {
-            if (id == null || source == null || !"themelios".equals(id.getNamespace())) return source;
+        BlockStateModel apply(Identifier id, BlockState state, BlockStateModel source) {
+            return apply(id, state, source, false);
+        }
+
+        BlockStateModel apply(Identifier id, BlockState state, BlockStateModel source, boolean inventory) {
             String path = id.getPath();
             Family family;
             if (path.endsWith("_stairs")) family = Family.STAIR;
             else if (path.endsWith("_wall")) family = inventory ? Family.WALL_ITEM : Family.WALL;
             else if (path.endsWith("_cornice_small") || path.endsWith("_cornice_large")) family = Family.CORNICE;
+            else if (CylinderCapGeometry.isCylinder(id)) return CylinderCapGeometry.repair(id, source);
             else return source;
-            synchronized (models) {
-                var cache = models.computeIfAbsent(family, ignored -> new IdentityHashMap<>());
-                return cache.computeIfAbsent(source, model -> {
-                    if (model.getClass() == BasicBakedModel.class) return resolve(model, null, family).model;
-                    if (model instanceof MultipartBakedModel && !inventory && model.isVanillaAdapter()
-                            && (family == Family.CORNICE || family == Family.WALL)) {
-                        return new StoneMeshModel(model, family);
-                    }
-                    return model;
-                });
+            if (!(source instanceof SingleVariant || source instanceof MultiPartModel)) return source;
+            Fit fit;
+            synchronized (shared) {
+                var cache = shared.computeIfAbsent(family, ignored -> new IdentityHashMap<>());
+                fit = cache.computeIfAbsent(source, model -> resolve(model, family));
             }
+            if (state == null || family != Family.CORNICE || fit.shell == null) return fit.model;
+            cornices.put(state, fit);
+            return new StoneMeshModel(fit, cornices);
         }
     }
 
-    private final Family family;
-    private final Map<BlockState, Fit> states = new ConcurrentHashMap<>();
+    private final Fit fit;
+    private final Map<BlockState, Fit> cornices;
 
-    private StoneMeshModel(BakedModel source, Family family) {
-        this.wrapped = source;
-        this.family = family;
+    private StoneMeshModel(Fit fit, Map<BlockState, Fit> cornices) {
+        super(fit.model);
+        this.fit = fit;
+        this.cornices = cornices;
     }
 
     @Override
-    public boolean isVanillaAdapter() {
-        return false;
-    }
-
-    private Fit fit(BlockState state) {
-        return states.computeIfAbsent(state, key -> resolve(wrapped, key, family));
+    public Object createGeometryKey(BlockAndTintGetter view, BlockPos pos, BlockState state, RandomSource random) {
+        return null;
     }
 
     @Override
-    public List<BakedQuad> getQuads(BlockState state, Direction face, Random random) {
-        return (state == null ? wrapped : fit(state).model).getQuads(state, face, random);
-    }
-
-    @Override
-    public void emitBlockQuads(BlockRenderView view, BlockState state, BlockPos pos,
-                               Supplier<Random> random, RenderContext context) {
-        Fit fit = fit(state);
-        BakedModel selected = fit.model;
-        if (family == Family.CORNICE && fit.shell != null && view != null && pos != null) {
+    public void emitQuads(QuadEmitter emitter, BlockAndTintGetter view, BlockPos pos, BlockState state,
+                          RandomSource random, Predicate<Direction> cullTest) {
+        BlockStateModel selected = fit.model;
+        if (view != null && pos != null) {
             // The largest projection is half a block. Perpendicular runs can also
             // overlap at a diagonal. Never trim against an unmatched replacement.
             List<Neighbour> neighbours = null;
             for (int x = -1; x <= 1; x++) {
                 for (int z = -1; z <= 1; z++) {
                     if (x == 0 && z == 0) continue;
-                    BlockState other = view.getBlockState(pos.add(x, 0, z));
-                    if (!other.isOf(state.getBlock())) continue;
-                    Fit adjacent = fit(other);
-                    if (adjacent.shell == null || adjacent.sprite != fit.sprite) continue;
+                    BlockState other = view.getBlockState(pos.offset(x, 0, z));
+                    if (!other.is(state.getBlock())) continue;
+                    Fit adjacent = cornices.get(other);
+                    if (adjacent == null || adjacent.shell == null || adjacent.sprite.sprite() != fit.sprite.sprite()) continue;
                     if (neighbours == null) neighbours = new ArrayList<>();
                     neighbours.add(new Neighbour(x, z, adjacent.shell));
                 }
             }
             if (neighbours != null) selected = fit.join(neighbours);
         }
-        selected.emitBlockQuads(view, state, pos, random, context);
+        ((FabricBlockStateModel) selected).emitQuads(emitter, view, pos, state, random, cullTest);
     }
 
     private static final class Fit {
-        final BakedModel model;
+        final BlockStateModel model;
         final StoneShell shell;
-        final Sprite sprite;
-        private Map<List<Neighbour>, BakedModel> joined;
+        final BakedQuad.MaterialInfo sprite;
+        private Map<List<Neighbour>, BlockStateModel> joined;
 
-        Fit(BakedModel model, StoneShell shell, Sprite sprite) {
+        Fit(BlockStateModel model, StoneShell shell, BakedQuad.MaterialInfo sprite) {
             this.model = model;
             this.shell = shell;
             this.sprite = sprite;
         }
 
-        synchronized BakedModel join(List<Neighbour> neighbours) {
+        synchronized BlockStateModel join(List<Neighbour> neighbours) {
             if (joined == null) joined = new LinkedHashMap<>(16, 0.75F, true);
             var found = joined.get(neighbours);
             if (found != null) return found;
@@ -128,26 +128,31 @@ final class StoneMeshModel extends ForwardingBakedModel {
         }
     }
 
-    private static Fit resolve(BakedModel source, BlockState state, Family family) {
+    private static Fit resolve(BlockStateModel source, Family family) {
         var original = new Fit(source, null, null);
         var signature = new HashSet<Face>();
-        var random = Random.create(0);
-        Sprite stone = null;
-        for (int i = 0; i <= DIRECTIONS.length; i++) {
-            Direction cull = i < DIRECTIONS.length ? DIRECTIONS[i] : null;
-            for (var quad : source.getQuads(state, cull, random)) {
-                if (stone == null) stone = quad.getSprite();
-                if (stone == null || quad.getSprite() != stone || quad.getColorIndex() != -1
-                        || !quad.hasShade() || quad.getVertexData().length != 32) return original;
-                Face face = rectangle(quad);
-                if (face == null || !signature.add(face)) return original;
-                boolean culled = switch (family) {
-                    case CORNICE -> face.normal() != StoneShell.DOWN && (face.atBoundary()
-                            || face.plane() < 0 || face.plane() > 16);
-                    case WALL_ITEM -> face.atBoundary() && face.normal() != StoneShell.UP;
-                    default -> face.atBoundary();
-                };
-                if (cull != (culled ? quad.getFace() : null)) return original;
+        var random = RandomSource.create(0);
+        BakedQuad.MaterialInfo stone = null;
+        var parts = new ArrayList<BlockStateModelPart>();
+        source.collectParts(random, parts);
+        if (parts.isEmpty() || parts.stream().anyMatch(part -> !(part instanceof SimpleModelWrapper))) return original;
+        for (var part : parts) {
+            for (int i = 0; i <= DIRECTIONS.length; i++) {
+                Direction cull = i < DIRECTIONS.length ? DIRECTIONS[i] : null;
+                for (var quad : part.getQuads(cull)) {
+                    if (stone == null) stone = quad.materialInfo();
+                    if (!quad.materialInfo().equals(stone) || stone.isTinted()
+                            || stone.lightEmission() != 0 || stone.shadeDirectionOverride() != null) return original;
+                    Face face = rectangle(quad);
+                    if (face == null || !signature.add(face)) return original;
+                    boolean culled = switch (family) {
+                        case CORNICE -> face.normal() != StoneShell.DOWN && (face.atBoundary()
+                                || face.plane() < 0 || face.plane() > 16);
+                        case WALL_ITEM -> face.atBoundary() && face.normal() != StoneShell.UP;
+                        default -> face.atBoundary();
+                    };
+                    if (cull != (culled ? quad.direction() : null)) return original;
+                }
             }
         }
         var shell = StoneShell.match(signature);
@@ -155,9 +160,44 @@ final class StoneMeshModel extends ForwardingBakedModel {
         return new Fit(bake(source, stone, shell.exposed), shell, stone);
     }
 
+    /** ItemQuads keeps one flat list. Match the complete template before changing any inventory geometry. */
+    static List<BakedQuad> fitItem(Identifier id, List<BakedQuad> quads) {
+        if (quads.isEmpty()) return quads;
+        String path = id.getPath();
+        Family family;
+        if (path.endsWith("_stairs")) family = Family.STAIR;
+        else if (path.endsWith("_wall")) family = Family.WALL_ITEM;
+        else if (path.endsWith("_cornice_small") || path.endsWith("_cornice_large")) family = Family.CORNICE;
+        else if (CylinderCapGeometry.isCylinder(id)) {
+            var builder = new QuadCollection.Builder();
+            for (var quad : quads) {
+                if (quad.direction().getAxis() == Direction.Axis.Y) builder.addCulledFace(quad.direction(), quad);
+                else builder.addUnculledFace(quad);
+            }
+            var particle = new Material.Baked(quads.getFirst().materialInfo().sprite(), false);
+            var source = new SingleVariant(new SimpleModelWrapper(builder.build(), true, particle));
+            var repaired = CylinderCapGeometry.repair(id, source);
+            if (source == repaired) return quads;
+            var parts = new ArrayList<BlockStateModelPart>(1);
+            repaired.collectParts(RandomSource.create(0), parts);
+            return ((SimpleModelWrapper) parts.getFirst()).quads().getAll();
+        } else return quads;
+
+        var material = quads.getFirst().materialInfo();
+        if (material.isTinted() || material.lightEmission() != 0 || material.shadeDirectionOverride() != null) return quads;
+        var signature = new HashSet<Face>();
+        for (var quad : quads) {
+            if (!quad.materialInfo().equals(material)) return quads;
+            Face face = rectangle(quad);
+            if (face == null || !signature.add(face)) return quads;
+        }
+        var shell = StoneShell.match(signature);
+        if (shell == null || shell.family != family) return quads;
+        return shell.exposed.stream().map(face -> quad(face, material)).toList();
+    }
+
     private static Face rectangle(BakedQuad quad) {
-        int[] data = quad.getVertexData();
-        int n = switch (quad.getFace()) {
+        int n = switch (quad.direction()) {
             case EAST -> StoneShell.EAST;
             case WEST -> StoneShell.WEST;
             case UP -> StoneShell.UP;
@@ -166,18 +206,16 @@ final class StoneMeshModel extends ForwardingBakedModel {
             case SOUTH -> StoneShell.SOUTH;
         };
         int a = Math.abs(n) - 1, b = (a + 1) % 3, c = (a + 2) % 3;
-        int plane = pixel(data[a]);
-        int u0 = pixel(data[b]), v0 = pixel(data[c]);
-        int u1 = pixel(data[b + 16]), v1 = pixel(data[c + 16]);
+        int plane = pixel(quad.position(0).get(a));
+        int u0 = pixel(quad.position(0).get(b)), v0 = pixel(quad.position(0).get(c));
+        int u1 = pixel(quad.position(2).get(b)), v1 = pixel(quad.position(2).get(c));
         if (u0 == u1 || v0 == v1) return null;
         var result = new Face(n, plane, Math.min(u0, u1), Math.min(v0, v1), Math.max(u0, u1), Math.max(v0, v1));
         int first = u0 < u1 ? (v0 < v1 ? 0 : 3) : (v0 < v1 ? 1 : 2);
         if (n < 0) first = 4 - first;
         for (int i = 0; i < 4; i++) {
-            int offset = i * 8;
-            if (data[offset + 3] != -1 || data[offset + 6] != 0) return null;
             for (int axis = 0; axis < 3; axis++) {
-                float value = Float.intBitsToFloat(data[offset + axis]) * 16;
+                float value = quad.position(i).get(axis) * 16;
                 if (!Float.isFinite(value) || Math.abs(value - result.coordinate((first + i) % 4, axis + 1)) > 0.0001F) {
                     return null;
                 }
@@ -186,24 +224,23 @@ final class StoneMeshModel extends ForwardingBakedModel {
         return result;
     }
 
-    private static int pixel(int bits) {
-        return Math.round(Float.intBitsToFloat(bits) * 16);
+    private static int pixel(float value) {
+        return Math.round(value * 16);
     }
 
-    private static BakedModel bake(BakedModel source, Sprite sprite, List<Face> faces) {
-        List<BakedQuad> free = new ArrayList<>();
-        var sides = new EnumMap<Direction, List<BakedQuad>>(Direction.class);
-        for (Direction side : DIRECTIONS) sides.put(side, new ArrayList<>());
+    private static BlockStateModel bake(BlockStateModel source, BakedQuad.MaterialInfo material, List<Face> faces) {
+        var quads = new QuadCollection.Builder();
         for (Face face : faces) {
-            var quad = quad(face, sprite);
+            var quad = quad(face, material);
             boolean cull = face.atBoundary() && face.u0() >= 0 && face.v0() >= 0 && face.u1() <= 16 && face.v1() <= 16;
-            (cull ? sides.get(quad.getFace()) : free).add(quad);
+            if (cull) quads.addCulledFace(quad.direction(), quad);
+            else quads.addUnculledFace(quad);
         }
-        return new BasicBakedModel(free, sides, source.useAmbientOcclusion(), source.hasDepth(), source.isSideLit(),
-                source.getParticleSprite(), source.getTransformation(), source.getOverrides());
+        return new SingleVariant(new SimpleModelWrapper(quads.build(), true, source.particleMaterial()));
     }
 
-    private static BakedQuad quad(Face face, Sprite sprite) {
+    private static BakedQuad quad(Face face, BakedQuad.MaterialInfo material) {
+        var sprite = material.sprite();
         Direction side = switch (face.normal()) {
             case StoneShell.NORTH -> Direction.NORTH;
             case StoneShell.SOUTH -> Direction.SOUTH;
@@ -213,23 +250,20 @@ final class StoneMeshModel extends ForwardingBakedModel {
             case StoneShell.DOWN -> Direction.DOWN;
             default -> throw new IllegalArgumentException("Unknown face " + face);
         };
-        int[] data = new int[32];
+        var positions = new Vector3f[4];
+        var uv = new long[4];
         int n = Math.abs(face.normal());
         for (int i = 0; i < 4; i++) {
-            int at = i * 8;
-            for (int axis = 1; axis <= 3; axis++) {
-                data[at + axis - 1] = Float.floatToRawIntBits(face.coordinate(i, axis) / 16F);
-            }
-            data[at + 3] = -1;
+            positions[i] = new Vector3f(face.coordinate(i, 1), face.coordinate(i, 2), face.coordinate(i, 3)).div(16F);
             // Use the same world projection as Synapheia, also for plain stone.
             float a = face.coordinate(i, n % 3 + 1) / 16F - Math.floorDiv(face.u0(), 16);
             float b = face.coordinate(i, (n + 1) % 3 + 1) / 16F - Math.floorDiv(face.v0(), 16);
             float u = n == 3 ? a : b, v = n == 3 ? b : a;
             if (side == Direction.NORTH || side == Direction.EAST) u = 1 - u;
             if (side != Direction.UP) v = 1 - v;
-            data[at + 4] = Float.floatToRawIntBits(sprite.getMinU() + u * (sprite.getMaxU() - sprite.getMinU()));
-            data[at + 5] = Float.floatToRawIntBits(sprite.getMinV() + v * (sprite.getMaxV() - sprite.getMinV()));
+            uv[i] = UVPair.pack(sprite.getU(u), sprite.getV(v));
         }
-        return new BakedQuad(data, -1, side, sprite, true);
+        return new BakedQuad(positions[0], positions[1], positions[2], positions[3],
+                uv[0], uv[1], uv[2], uv[3], side, material);
     }
 }

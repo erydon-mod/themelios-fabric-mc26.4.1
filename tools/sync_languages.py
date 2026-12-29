@@ -107,7 +107,7 @@ def complete(english: dict, localized: dict, language: str, terms: dict) -> dict
 
 def item_tag_keys(root: Path) -> dict[str, str]:
     version = (root / "gradle.properties").read_text(encoding="utf-8")
-    folder = "item" if "minecraft_version=1.21.1" in version else "items"
+    folder = "item" if "minecraft_version=26.4.1" in version else "items"
     result = {}
     for namespace in TAG_NAMESPACES:
         base = root / "src/main/resources/data" / namespace / "tags" / folder

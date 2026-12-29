@@ -43,7 +43,7 @@ final class LanguageCoverageTest {
     @Test
     void everyExportedItemTagHasALabelInEveryLanguage() throws Exception {
         String properties = Files.readString(Path.of("gradle.properties"), StandardCharsets.UTF_8);
-        String folder = properties.contains("minecraft_version=1.21.1") ? "item" : "items";
+        String folder = properties.contains("minecraft_version=26.4.1") ? "item" : "items";
         Set<String> expected = new HashSet<>();
         for (String namespace : List.of("themelios", "material", "color", "style")) {
             Path base = Path.of("src/main/resources/data", namespace, "tags", folder);

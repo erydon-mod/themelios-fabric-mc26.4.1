@@ -3,12 +3,12 @@ package com.oliver.erydonthemelios.client;
 import com.oliver.erydonthemelios.client.texturealias.FamilyTextureAliasCoordinator;
 import com.oliver.erydonthemelios.client.config.FamilyClientOptions;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.HoverEvent;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 
 /**
  * Replaces the old command advert with one concise resource-pack notice on
@@ -27,44 +27,43 @@ public final class CollectionResourcePackNotice {
                 client.execute(() -> showIfNeeded(client)));
     }
 
-    private static void showIfNeeded(MinecraftClient client) {
+    private static void showIfNeeded(Minecraft client) {
         if (!FamilyTextureAliasCoordinator.isLeader()
                 || client.player == null || !FamilyClientOptions.showResourcePackNotice()) {
             return;
         }
 
-        MutableText modrinth = link(
+        MutableComponent modrinth = link(
                 MODRINTH_URL,
                 "message.erydon_family.resource_packs.modrinth",
                 "message.erydon_family.resource_packs.open_modrinth"
         );
-        MutableText curseForge = link(
+        MutableComponent curseForge = link(
                 CURSEFORGE_URL,
                 "message.erydon_family.resource_packs.curseforge",
                 "message.erydon_family.resource_packs.open_curseforge"
         );
-        MutableText message = Text.literal("[ERYDON] ")
-                .formatted(Formatting.GOLD, Formatting.BOLD)
-                .append(Text.translatable(
+        MutableComponent message = Component.literal("[ERYDON] ")
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                .append(Component.translatable(
                         "message.erydon_family.resource_packs.notice",
                         modrinth,
                         curseForge
-                ).formatted(Formatting.YELLOW));
-        client.player.sendMessage(message, false);
+                ).withStyle(ChatFormatting.YELLOW));
+        client.player.sendSystemMessage(message);
     }
 
-    private static MutableText link(
+    private static MutableComponent link(
             String url,
             String labelKey,
             String hoverKey
     ) {
-        return Text.translatable(labelKey)
-                .formatted(Formatting.AQUA, Formatting.UNDERLINE)
-                .styled(style -> style
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url))
-                        .withHoverEvent(new HoverEvent(
-                                HoverEvent.Action.SHOW_TEXT,
-                                Text.translatable(hoverKey)
+        return Component.translatable(labelKey)
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.UNDERLINE)
+                .withStyle(style -> style
+                        .withClickEvent(new ClickEvent.OpenUrl(java.net.URI.create(url)))
+                        .withHoverEvent(new HoverEvent.ShowText(
+                                Component.translatable(hoverKey)
                         )));
     }
 }

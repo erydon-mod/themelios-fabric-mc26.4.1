@@ -1,9 +1,9 @@
 package com.oliver.erydonthemelios.client.texturealias;
 
-import net.minecraft.resource.InputSupplier;
-import net.minecraft.resource.ResourcePack;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.resources.IoSupplier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -131,7 +131,7 @@ class CollectionResourcePackCompatibilityTest {
 
     @Test void unreadableMarkedPacksHaveTheSameUiAndAssetDecision() {
         var pack = new TextureAliasTestSupport.FakePack("unreadable") {
-            @Override public InputSupplier<InputStream> open(ResourceType type, Identifier id) {
+            @Override public IoSupplier<InputStream> getResource(PackType type, Identifier id) {
                 return () -> { throw new IOException("fixture read failure"); };
             }
         };
@@ -139,7 +139,7 @@ class CollectionResourcePackCompatibilityTest {
         assertEquals(UNREADABLE_MARKER, inspect("file/renamed.zip", pack).reason());
         var disabled = gate(OFFICIAL, pack);
         assertNotSame(pack, disabled);
-        assertTrue(disabled.getNamespaces(ResourceType.CLIENT_RESOURCES).isEmpty());
+        assertTrue(disabled.getNamespaces(PackType.CLIENT_RESOURCES).isEmpty());
         disabled.close();
         assertEquals(1, pack.closeCount());
     }
@@ -162,10 +162,10 @@ class CollectionResourcePackCompatibilityTest {
         pack.put(CollectionResourcePackCompatibility.COLLECTION_MARKER_ID, json);
         return pack;
     }
-    private static CollectionResourcePackCompatibility.Report inspect(String id, ResourcePack pack) {
+    private static CollectionResourcePackCompatibility.Report inspect(String id, PackResources pack) {
         return CollectionResourcePackCompatibility.inspect(id, "", pack, 3);
     }
-    private static ResourcePack gate(String id, ResourcePack pack) {
+    private static PackResources gate(String id, PackResources pack) {
         return CollectionResourcePackCompatibility.disableIfLegacy(id, "", pack, 3);
     }
 }

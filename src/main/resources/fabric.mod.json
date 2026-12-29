@@ -27,9 +27,6 @@
     ],
     "rei_client": [
       "com.oliver.erydonthemelios.compat.rei.ThemeliosReiClientPlugin"
-    ],
-    "emi": [
-      "com.oliver.erydonthemelios.compat.emi.ThemeliosEmiPlugin"
     ]
   },
   "mixins": [
@@ -41,20 +38,21 @@
   ],
   "custom": {
     "erydon:texture_alias_resolver": 1,
-    "erydon:rei_tag_loading": ["16.0.799"],
+    "erydon:rei_tag_loading": [
+      "26.4.827"
+    ],
     "erydon:family_compatibility_generation": 3
   },
   "depends": {
-    "fabricloader": ">=0.19.3",
-    "fabric-api": ">=0.116.2+1.21.1",
-    "minecraft": "1.21.1",
-    "java": ">=21"
+    "fabricloader": ">=0.20.1",
+    "fabric-api": ">=0.170.1+26.4.1",
+    "minecraft": "26.4.1",
+    "java": ">=25"
   },
   "suggests": {
     "modmenu": "*",
     "roughlyenoughitems": "*",
     "jei": "*",
-    "emi": "*",
     "axiom": "*"
   }
 }
