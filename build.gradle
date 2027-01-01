@@ -21,7 +21,14 @@ tasks.register('verifyInventoryIcons', Exec) {
     commandLine 'python', '-B', 'tools/audit_inventory_icons.py'
 }
 
+tasks.register('auditStoneMeshes', Exec) {
+    group = 'verification'
+    description = 'Traces placed and inventory geometry to the reviewed stone shells without editing source files.'
+    commandLine 'python', '-B', 'tools/audit_stone_meshes.py'
+}
+
 tasks.named('check') {
+    dependsOn tasks.named('auditStoneMeshes')
     dependsOn tasks.named('verifyCatalogueTags'), tasks.named('testCatalogueTags'), tasks.named('verifyInventoryIcons')
 }
 

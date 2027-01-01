@@ -63,6 +63,13 @@ final class SynapheiaRepeatBakedModel extends WrapperBlockStateModel {
             return;
         }
 
+        Renderer renderer;
+        try {
+            renderer = Renderer.get();
+        } catch (UnsupportedOperationException missingRenderer) {
+            super.emitQuads(emitter, view, pos, state, random, cullTest);
+            return;
+        }
         long startedNanos = SynapheiaMetrics.enabled() ? System.nanoTime() : 0;
         Map<OverlayKey, SynapheiaManifest.Rule> overlays = hasOverlays ? new LinkedHashMap<>() : Map.of();
         boolean transportGrout = hasGrout && ErydonTiledRelief.supportsContext(emitter);
@@ -89,7 +96,7 @@ final class SynapheiaRepeatBakedModel extends WrapperBlockStateModel {
             }
         }
         Transform transform = new Transform();
-        super.emitQuads(Renderer.get().quadEmitter(transform), view, pos, state, random, cullTest);
+        super.emitQuads(renderer.quadEmitter(transform), view, pos, state, random, cullTest);
         overlays.forEach((key, rule) -> emitOverlay(emitter, view, state, pos, key.face(), rule));
         if (SynapheiaMetrics.enabled()) SynapheiaMetrics.event("chunk_rebuild_phase", SynapheiaMode.SYNAPHEIA,
                 snapshot.generation(), fields("phase", "synapheia_ctm", "state", "sample",

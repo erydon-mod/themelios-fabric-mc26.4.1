@@ -23,7 +23,8 @@ final class SynapheiaGroutPreviewModel {
         if (!(model instanceof CuboidItemModelWrapper) || !(model instanceof CuboidModelAccessor source)) return model;
         var original = source.themelios$quads().all();
         var fitted = StoneMeshModel.fitItem(id, original);
-        if (rule == null && fitted == original) return model;
+        var properties = StoneInventoryModel.fit(id.getPath(), source.themelios$properties());
+        if (rule == null && fitted == original && properties == source.themelios$properties()) return model;
 
         var builder = new QuadCollection.Builder();
         if (rule == null) {
@@ -43,7 +44,7 @@ final class SynapheiaGroutPreviewModel {
             result.forEach(builder::addUnculledFace);
         }
         return CuboidModelAccessor.themelios$create(source.themelios$tints(), builder.build(),
-                source.themelios$properties(), source.themelios$transformation());
+                properties, source.themelios$transformation());
     }
 
     static void appendGrout(BakedQuad quad, TextureAtlasSprite grout, List<BakedQuad> output) {

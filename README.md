@@ -13,7 +13,15 @@ Themelios reads connected texture rules only from
 their relative paths. Keep images and atlas entries at their existing paths.
 Reload with F3+T after changing packs.
 
-Version 1.7.4 uses native 16x textures. The unified ERYDON Collection 32x and
+The inventory and Axiom item palette centre each shape across stone finishes.
+Thin slices stand upright and cornices show the moulding.
+
+In Creative, aim at stonework and press **J** to preview its available settings.
+Adjust thickness, face or orientation and choose **Apply**. Waterlogging stays
+on the debug stick. Use the matching piece on the exposed face to thicken a
+layer. Sneak to place a separate piece.
+
+Version 1.7.5 uses native 16x textures. The unified ERYDON Collection 32x and
 64x resource packs support ERYDON Themelios, ERYDON, and Daedalon together.
 Connected textures are rendered by the built-in Synapheia engine; Continuity
 is neither required nor bundled.
@@ -81,4 +89,4 @@ bash ./gradlew --no-daemon jar
 ```
 
 The output is
-`build/libs/themelios-fabric-mc26.4.1-compat3-1.7.4.jar`.
+`build/libs/themelios-fabric-mc26.4.1-compat3-1.7.5.jar`.

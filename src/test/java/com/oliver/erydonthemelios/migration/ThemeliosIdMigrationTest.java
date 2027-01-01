@@ -24,6 +24,20 @@ class ThemeliosIdMigrationTest {
     }
 
     @Test
+    void everyLegacyIdRoundTripsAndBothNamesRemainSearchable() {
+        for (var entry : ThemeliosIdMigration.aliases()) {
+            String old = entry.oldId().getPath();
+            String canonical = entry.canonicalId().getPath();
+            assertEquals(canonical, ThemeliosIdMigration.canonicalPath(old));
+            assertEquals(canonical, ThemeliosIdMigration.canonicalPath(canonical));
+            assertEquals(old, ThemeliosIdMigration.legacyResourcePath(canonical));
+            var terms = ThemeliosIdMigration.searchTermsForCanonicalPath(canonical);
+            assertTrue(terms.contains(entry.oldId().toString()), old);
+            assertTrue(terms.contains(entry.canonicalId().toString()), canonical);
+        }
+    }
+
+    @Test
     void canonicalisesRepresentativeAgedSliceAndInlayIds() {
         assertEquals("aganite_aged_block",
                 ThemeliosIdMigration.canonicalPath("aganite_block_aged"));

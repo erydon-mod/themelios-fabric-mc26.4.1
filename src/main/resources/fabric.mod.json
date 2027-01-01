@@ -20,9 +20,11 @@
       "com.oliver.erydonthemelios.client.config.ThemeliosModMenuIntegration"
     ],
     "main": [
+      "com.oliver.erydonthemelios.options.Options",
       "com.oliver.erydonthemelios.ErydonThemelios"
     ],
     "client": [
+      "com.oliver.erydonthemelios.options.OptionsClient",
       "com.oliver.erydonthemelios.ErydonThemeliosClient"
     ],
     "rei_client": [

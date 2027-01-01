@@ -22,7 +22,7 @@ The cylinder goes from 48 to 32 quads. A straight cornice goes from 36 to 40 rec
 
 ## Verification
 
-Run these commands from the repository root. The audit also accepts unpacked pack directories as additional arguments.
+Gradle `check` and CI run the read-only native audit through `auditStoneMeshes`. For extra pack checks, pass unpacked pack directories to the Python command below. Never resolve overlap by changing depth. Keep one exposed surface at a join and preserve the original material projection. If a replacement cannot be fitted safely, report the exact path and keep its geometry unchanged.
 
 ```sh
 python -B tools/audit_stone_meshes.py

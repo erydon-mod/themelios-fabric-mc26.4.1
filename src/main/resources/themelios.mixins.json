@@ -11,6 +11,7 @@
     "client.StoneFinishResourceManagerMixin",
     "client.compat.continuity.SynapheiaOwnershipMixin",
     "client.compat.axiom.BlockListEntryMixin",
+    "client.compat.axiom.BlockRenderCacheMixin",
     "client.compat.rei.ReiIdentifierArgumentTypeMixin",
     "client.compat.rei.ReiTextArgumentTypeMixin"
   ],
