@@ -53,8 +53,6 @@
   },
   "suggests": {
     "modmenu": "*",
-    "roughlyenoughitems": "*",
-    "jei": "*",
     "axiom": "*"
   }
 }
